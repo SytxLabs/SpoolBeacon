@@ -23,6 +23,8 @@ class PrintJob(Base):
 
     id = Column(Integer, primary_key=True)
     job_code = Column(String(64), unique=True, nullable=False, index=True)
+    # Printer-side job id for usage reports (e.g. from Home Assistant); prevents double deduction.
+    external_id = Column(String(128), unique=True, nullable=True, index=True)
     print_name = Column(String(200), nullable=True)
     notes = Column(Text, nullable=True)
     status = Column(SAEnum(PrintJobStatus), nullable=False, default=PrintJobStatus.planned, index=True)

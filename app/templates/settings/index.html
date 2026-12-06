@@ -296,6 +296,31 @@
             <h2 class="text-base font-semibold text-white">{{ t('settings.inventory.section_title') }}</h2>
         </div>
 
+        <div class="card p-5 space-y-4 mb-4">
+            <div class="pb-3 border-b border-gray-800">
+                <p class="text-sm font-medium text-gray-200">{{ t('settings.inventory.stock.title') }}</p>
+                <p class="text-xs text-gray-600 mt-0.5">{{ t('settings.inventory.stock.subtitle') }}</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="stock_min_weight_g" class="block text-xs text-gray-400 mb-1.5">{{ t('settings.inventory.stock.min_weight_label') }}</label>
+                    <input type="number" id="stock_min_weight_g" name="stock_min_weight_g"
+                           value="{{ s['stock.min_weight_g'] }}" step="1" min="0"
+                           class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white
+                                  focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
+                    <p class="text-xs text-gray-600 mt-1">{{ t('settings.inventory.stock.min_weight_hint') }}</p>
+                </div>
+                <div>
+                    <label for="scale_tolerance_g" class="block text-xs text-gray-400 mb-1.5">{{ t('settings.inventory.stock.tolerance_label') }}</label>
+                    <input type="number" id="scale_tolerance_g" name="scale_tolerance_g"
+                           value="{{ s['scale.tolerance_g'] }}" step="0.1" min="0"
+                           class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white
+                                  focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
+                    <p class="text-xs text-gray-600 mt-1">{{ t('settings.inventory.stock.tolerance_hint') }}</p>
+                </div>
+            </div>
+        </div>
+
         <div class="card p-5 space-y-4">
             <div class="pb-3 border-b border-gray-800">
                 <p class="text-sm font-medium text-gray-200">{{ t('settings.inventory.spool_code.title') }}</p>

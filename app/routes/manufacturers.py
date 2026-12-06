@@ -9,6 +9,7 @@ from app.i18n import t
 from app.models.filament import Manufacturer, FilamentProduct
 from app.models.spool import Spool, SpoolStatus
 from app.models.user import User, UserRole
+from app.spool_service import parse_optional_weight
 
 manufacturers_bp = Blueprint("manufacturers", __name__, url_prefix="/manufacturers")
 
@@ -34,6 +35,8 @@ def _validate(form) -> str | None:
     website = form.get("website", "").strip()
     if website and not website.startswith(("http://", "https://")):
         return t("manufacturers.validation.website_invalid")
+    if not parse_optional_weight(form.get("empty_spool_weight_g"))[1]:
+        return t("tare.validation_invalid")
     return None
 
 
@@ -41,6 +44,7 @@ def _fields(form) -> dict:
     return {
         "name": form.get("name", "").strip(),
         "website": form.get("website", "").strip() or None,
+        "empty_spool_weight_g": parse_optional_weight(form.get("empty_spool_weight_g"))[0],
         "notes": form.get("notes", "").strip() or None,
     }
 

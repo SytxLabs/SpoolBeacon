@@ -50,6 +50,15 @@
                               focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
                 <p class="text-xs text-gray-600 mt-1">{{ t('inventory.spool_form.initial_hint', weight=spool.initial_weight_g|int) }}</p>
             </div>
+            <div>
+                <label for="empty_weight_g" class="block text-xs text-gray-400 mb-1.5">{{ t('tare.empty_weight_label') }} ({{ t('common.optional') }})</label>
+                <input type="number" id="empty_weight_g" name="empty_weight_g"
+                       value="{{ spool.empty_weight_g if spool.empty_weight_g is not none else '' }}"
+                       step="0.1" min="0"
+                       class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white
+                              placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
+                <p class="text-xs text-gray-600 mt-1">{{ t('tare.spool_hint') }}</p>
+            </div>
         </div>
     </div>
 

@@ -24,7 +24,7 @@ jobs:
         pip install pylint && pip install -r requirements.txt
     - name: Analyse the code with pylint
       run: |
-        pylint --rcfile=.pylintrc $(git ls-files '*.py' ':!migrations')
+        pylint --rcfile=.pylintrc $(git ls-files '*.py' ':!migrations' ':!custom_components')
 
   push_to_registry:
     name: Push Docker image to Docker Hub

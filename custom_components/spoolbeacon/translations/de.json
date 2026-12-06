@@ -1,0 +1,126 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit SpoolBeacon verbinden",
+        "description": "Lege in SpoolBeacon unter Verwaltung → API-Schlüssel einen Schlüssel an.",
+        "data": {
+          "url": "SpoolBeacon-URL",
+          "api_key": "API-Schlüssel",
+          "verify_ssl": "SSL-Zertifikat prüfen"
+        },
+        "data_description": {
+          "url": "Basis-URL deiner SpoolBeacon-Instanz, z. B. http://192.168.1.20:8080"
+        }
+      },
+      "reauth_confirm": {
+        "title": "SpoolBeacon neu anmelden",
+        "description": "Der API-Schlüssel wurde abgelehnt. Gib einen neuen ein.",
+        "data": {
+          "api_key": "API-Schlüssel"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Keine Verbindung zu SpoolBeacon. Prüfe die URL.",
+      "invalid_auth": "Der API-Schlüssel ist ungültig oder wurde widerrufen."
+    },
+    "abort": {
+      "already_configured": "Diese SpoolBeacon-Instanz ist bereits eingerichtet.",
+      "reauth_successful": "Neuanmeldung erfolgreich."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "remaining": { "name": "Restgewicht" },
+      "fill_level": { "name": "Füllstand" },
+      "spools_below_min": { "name": "Spulen unter Mindestbestand" },
+      "material_total": { "name": "Gesamt {material}" }
+    },
+    "select": {
+      "slot": { "name": "{slot}" }
+    },
+    "switch": {
+      "auto_deduct": { "name": "Verbrauch automatisch abbuchen" }
+    },
+    "number": {
+      "stock_min_weight": { "name": "Mindestbestand pro Spule" },
+      "scale_tolerance": { "name": "Waagen-Toleranz" }
+    }
+  },
+  "selector": {
+    "weight_mode": {
+      "options": {
+        "net": "Netto (nur Filament)",
+        "gross": "Brutto (Spule auf der Waage)"
+      }
+    },
+    "print_status": {
+      "options": {
+        "done": "Fertig",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen"
+      }
+    }
+  },
+  "services": {
+    "set_weight": {
+      "name": "Gewicht setzen",
+      "description": "Setzt das Gewicht einer Spule. Bruttowerte werden mit dem Leerspulengewicht in Netto umgerechnet.",
+      "fields": {
+        "spool_id": { "name": "Spulen-ID", "description": "SpoolBeacon-Spulen-ID (siehe Attribut spool_id)." },
+        "weight_g": { "name": "Gewicht", "description": "Gewicht in Gramm." },
+        "mode": { "name": "Modus", "description": "Netto = nur Filament, Brutto = inklusive Leerspule." },
+        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+      }
+    },
+    "consume": {
+      "name": "Filament abbuchen",
+      "description": "Zieht Gramm von einer Spule ab.",
+      "fields": {
+        "spool_id": { "name": "Spulen-ID", "description": "SpoolBeacon-Spulen-ID." },
+        "used_g": { "name": "Verbrauch", "description": "Abzuziehende Gramm." },
+        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+      }
+    },
+    "assign_spool": {
+      "name": "Spule einem Slot zuordnen",
+      "description": "Legt eine Spule in einen Drucker-Slot. Ohne Spule wird der Slot geleert.",
+      "fields": {
+        "printer_id": { "name": "Drucker-ID", "description": "SpoolBeacon-Drucker-ID." },
+        "slot_key": { "name": "Slot-Schlüssel", "description": "Slot-Schlüssel, z. B. ams1-1 oder ext-left." },
+        "spool_id": { "name": "Spulen-ID", "description": "Einzulegende Spule. Leer leert den Slot." },
+        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+      }
+    },
+    "scale_reading": {
+      "name": "Waagenwert speichern",
+      "description": "Speichert ein Bruttogewicht von einer Waage, die die Spule nicht kennt.",
+      "fields": {
+        "gross_g": { "name": "Bruttogewicht", "description": "Spule inklusive Leerspule, in Gramm." },
+        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+      }
+    },
+    "assign_scale_reading": {
+      "name": "Letzte Wiegung zuordnen",
+      "description": "Ordnet den letzten Waagenwert (max. 10 Minuten alt) einer Spule zu.",
+      "fields": {
+        "spool_id": { "name": "Spulen-ID", "description": "Spule, die auf der Waage lag." },
+        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+      }
+    },
+    "report_print_usage": {
+      "name": "Druckverbrauch melden",
+      "description": "Zieht den Filamentverbrauch eines Drucks von den Spulen in den angegebenen Slots ab.",
+      "fields": {
+        "printer_id": { "name": "Drucker-ID", "description": "SpoolBeacon-Drucker-ID." },
+        "usage": { "name": "Verbrauch", "description": "Liste von Einträgen mit jeweils slot_key und used_g." },
+        "status": { "name": "Status", "description": "Fehlgeschlagene oder abgebrochene Drucke werden anteilig nach Fortschritt abgebucht." },
+        "progress_pct": { "name": "Fortschritt", "description": "Druckfortschritt in Prozent beim Stopp." },
+        "external_id": { "name": "Job-ID", "description": "Job-ID des Druckers; dieselbe ID wird nie doppelt abgebucht." },
+        "print_name": { "name": "Druckname", "description": "Name im SpoolBeacon-Druckboard." },
+        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+      }
+    }
+  }
+}

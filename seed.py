@@ -28,6 +28,8 @@ from app.models.purchase import Purchase, PurchaseLine
 from app.models.shoplink import ShopLink
 from app.models.price_snapshot import PriceSnapshot
 from app.models.price_alert_event import PriceAlertEvent
+from app.models.printer import Printer, PrinterSlot
+from app.models.scale_reading import ScaleReading
 from app.models.shop_rule import ShopRule
 from app.models.spool import Spool, SpoolStatus, StorageStatus
 from app.models.print_job import PrintJob, PrintJobLine, PrintJobFile, PrintFileKind, PrintJobStatus
@@ -136,6 +138,7 @@ async def clear_tables(session: AsyncSession) -> None:
         (Path(Config.UPLOAD_DIR) / stored_filename).unlink(missing_ok=True)
 
     for model in (
+        PrinterSlot, Printer, ScaleReading,
         PrintJobFile, PrintJobLine, PrintJob,
         PriceAlertEvent, PriceSnapshot, ShopLink,
         Spool, PurchaseLine, Purchase,
@@ -357,6 +360,45 @@ async def seed_print_jobs(session, products: list[FilamentProduct], now: datetim
 
 
 # ── seed ───────────────────────────────────────────────────────────────────────
+
+# Approximate empty-spool weights for demo purposes only — weigh your own spools.
+DEMO_EMPTY_SPOOL_WEIGHTS = {
+    "Bambu Lab": 250.0,
+    "Elegoo": 165.0,
+    "Polymaker": 140.0,
+    "Prusament": 193.0,
+}
+
+
+def apply_demo_empty_weights(mfrs: dict) -> None:
+    for name, weight in DEMO_EMPTY_SPOOL_WEIGHTS.items():
+        if name in mfrs and mfrs[name].empty_spool_weight_g is None:
+            mfrs[name].empty_spool_weight_g = weight
+
+
+async def seed_printers(session) -> int:
+    """Demo H2D printer with AMS slots; assigns the first two active Bambu Lab spools."""
+    if await session.scalar(select(Printer.id).where(Printer.name == "H2D")):
+        return 0
+    from app.routes.printers import SLOT_PRESETS  # pylint: disable=import-outside-toplevel
+    printer = Printer(name="H2D", model="Bambu Lab H2D", auto_deduct=True)
+    for key, label in SLOT_PRESETS["bambu_h2d"]:
+        printer.slots.append(PrinterSlot(slot_key=key, label=label))
+    session.add(printer)
+
+    spools = (await session.execute(
+        select(Spool)
+        .join(FilamentProduct, Spool.filament_product_id == FilamentProduct.id)
+        .join(Manufacturer, FilamentProduct.manufacturer_id == Manufacturer.id)
+        .where(Manufacturer.name == "Bambu Lab", Spool.status.notin_([SpoolStatus.empty, SpoolStatus.archived]))
+        .order_by(Spool.id)
+        .limit(2)
+    )).scalars().all()
+    for slot, spool in zip(printer.slots, spools):
+        slot.spool_id = spool.id
+    await session.flush()
+    return 1
+
 
 async def seed(reset: bool = False) -> None:
     engine = create_async_engine(_build_database_url(), echo=False)
@@ -758,6 +800,10 @@ async def seed(reset: bool = False) -> None:
         # ── Print Jobs (board demo data) ──────────────────────────────────────
         print_job_count = await seed_print_jobs(session, products, now)
 
+        # ── Printers (slot mapping demo data) ─────────────────────────────────
+        apply_demo_empty_weights(mfrs)
+        printer_count = await seed_printers(session)
+
         # ── ShopLinks + PriceSnapshots + Alerts ───────────────────────────────
         raw_links = [
             # ── Elegoo Rapid PLA+ Black (pi=0) ──────────────────────────────
@@ -1101,7 +1147,7 @@ async def seed(reset: bool = False) -> None:
             f"Seed complete — {len(mfrs)} manufacturers, {len(products)} products, "
             f"{len(raw_purchases)} purchases, {snap_count} snapshots, "
             f"{alert_count} alerts, {rule_count} shop rules, "
-            f"{print_job_count} print jobs seeded."
+            f"{print_job_count} print jobs, {printer_count} printers seeded."
         )
 
     await engine.dispose()

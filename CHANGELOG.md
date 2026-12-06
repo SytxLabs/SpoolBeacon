@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
+(`sytxlabs/spoolbeacon:<version>`).
+
+## [1.6.0] - unreleased
+
+### Added
+- **Home Assistant integration** (`custom_components/spoolbeacon`, installable via HACS as a custom repository):
+  - sensors: remaining weight and fill level per spool, spools below minimum, total per material
+  - selects: one per printer slot
+  - switches: auto deduction per printer
+  - numbers: minimum stock and scale tolerance
+  - services: `set_weight`, `consume`, `assign_spool`, `report_print_usage`, `scale_reading`, `assign_scale_reading`
+  - see [docs/home-assistant.md](docs/home-assistant.md)
+- **Scale support**:
+  - empty-spool (tare) weight per manufacturer, product or spool
+  - `POST /api/v1/spools/{id}/weigh` turns a gross reading into net weight, with a configurable tolerance
+  - `POST /api/v1/scale/readings` and `POST /api/v1/scale/assign` for scales that don't know the spool
+- **Printers & slots**:
+  - new *Printers* page with slot presets (Bambu Lab H2D with 1 or 2 AMS, single AMS, single holder)
+  - slot → spool mapping
+  - auto deduction toggle per printer
+- **Print usage reports**: `POST /api/v1/printers/{id}/usage` deducts grams per slot. It is idempotent per
+  `external_id` and proportional to progress for failed or cancelled prints.
+- **Settings**: minimum stock per spool and scale tolerance, in the UI and via `GET/PATCH /api/v1/settings`.
+- **Other API additions**:
+  - `GET /api/v1/spools/by-code/{code}`
+  - `POST /api/v1/spools/{id}/consume`
+  - `GET /api/v1/printers`, `PATCH /api/v1/printers/{id}`, `PUT /api/v1/printers/{id}/slots/{slot_key}`
+  - `GET /api/v1/ha/state`
+  - spool responses now include colors, the effective empty weight and the last update source
+- **CI**: hassfest and HACS validation for the integration.
+
+### Changed
+- All remaining-weight updates go through one code path. `PATCH /api/v1/spools/{id}` now clamps to the
+  initial weight.
+- Backup export/import includes empty-spool weights.
+- OpenAPI spec version 1.1.0.
+
+### Fixed
+- Docker build: install `libatomic1`, which the Playwright driver needs.
+- Pin `selectolax<1.0`. Version 1.0 removed the `selectolax.parser` backend that SpoolBeacon uses.
+- Pylint check: allow loading the compiled `selectolax` extension.
+
+### Upgrade notes
+- Database migration `d5e6f7a8b9c0` runs automatically on container start.
+- Set the empty-spool weight on your manufacturers before you use gross scale readings.

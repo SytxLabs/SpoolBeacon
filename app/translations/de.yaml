@@ -42,6 +42,7 @@ nav:
   users: Benutzer
   settings: Einstellungen
   api_keys: API-Schlüssel
+  printers: Drucker
   more: Mehr
   admin: Verwaltung
   toggle_menu: Menü umschalten
@@ -141,6 +142,13 @@ settings:
       test_disabled_title: SMTP-Konfiguration unvollständig
   inventory:
     section_title: Inventar
+    stock:
+      title: Bestand & Waage
+      subtitle: Wird von der REST-API und der Home-Assistant-Integration genutzt.
+      min_weight_label: Mindestbestand pro Spule (g)
+      min_weight_hint: Spulen unter diesem Restgewicht gelten als knapp. 0 deaktiviert die Warnung.
+      tolerance_label: Waagen-Toleranz (g)
+      tolerance_hint: Wiegungen, die weniger als diesen Wert vom gespeicherten Gewicht abweichen, werden ignoriert.
     spool_code:
       title: Spulen-Code-Vorlage
       subtitle: Muster zur Generierung von Spulen-Codes. Änderungen gelten nur für neue Spulen.
@@ -817,3 +825,45 @@ notifications:
   alerts:
     target_price_hit: Preis {price} {currency} <= Ziel {target} {currency}
     target_price_per_kg_hit: Preis/kg {price} {currency} <= Ziel {target} {currency}/kg
+tare:
+  empty_weight_label: Leerspulengewicht (g)
+  manufacturer_hint: Standard-Leergewicht für alle Produkte dieses Herstellers. Damit werden Waagenwerte in Netto-Filamentgewicht umgerechnet.
+  product_hint: Überschreibt das Leerspulengewicht des Herstellers für dieses Produkt.
+  spool_hint: Überschreibt Produkt- und Herstellerwert für diese Spule. Leer lassen, um zu erben.
+  validation_invalid: Das Leerspulengewicht muss eine nicht-negative Zahl sein.
+printers:
+  index:
+    title: Drucker
+    subtitle: Ordne Drucker-Slots (AMS-Fächer, externe Spulenhalter) Spulen zu, damit Druckverbrauch automatisch abgebucht wird.
+    new_title: Drucker hinzufügen
+    model_label: Modell
+    preset_label: Slot-Layout
+    create_button: Drucker hinzufügen
+    empty: Noch keine Drucker.
+    auto_deduct_on: Automatisch abbuchen an
+    auto_deduct_off: Automatisch abbuchen aus
+    auto_deduct_label: Automatisch abbuchen
+    delete_confirm: Drucker {name} löschen?
+    slot_empty: "— leer —"
+    slot_delete: Slot entfernen
+    save_slots: Zuordnung speichern
+    no_slots: Dieser Drucker hat noch keine Slots.
+    slot_key_label: Slot-Schlüssel
+    slot_label_label: Bezeichnung
+    add_slot: Slot hinzufügen
+  presets:
+    bambu_h2d: Bambu Lab H2D (AMS + 2 extern)
+    bambu_h2d_2ams: Bambu Lab H2D (2 AMS + 2 extern)
+    bambu_ams: Bambu Lab mit 1 AMS
+    single: Einzelner Spulenhalter
+    none: Keine Slots
+  flash:
+    name_required: Druckername ist erforderlich (max. 100 Zeichen).
+    duplicate: Ein Drucker namens {name} existiert bereits.
+    created: Drucker {name} hinzugefügt.
+    saved: Drucker gespeichert.
+    deleted: Drucker gelöscht.
+    slots_saved: Slot-Zuordnung gespeichert.
+    spool_twice: Eine Spule kann nur einem Slot zugeordnet werden.
+    slot_key_invalid: "Slot-Schlüssel: 1-32 Zeichen, Kleinbuchstaben, Ziffern, '-' oder '_'."
+    slot_duplicate: Slot-Schlüssel {slot_key} existiert bei diesem Drucker bereits.

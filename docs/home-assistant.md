@@ -1,0 +1,152 @@
+# Home Assistant integration
+
+SpoolBeacon ships a custom integration in `custom_components/spoolbeacon`. It polls the SpoolBeacon REST API every
+60 seconds. It needs no MQTT broker and no cloud.
+
+## Install
+
+1. In SpoolBeacon, open **Admin → API Keys** and create a key, e.g. `home-assistant`. Copy it now: it is shown only once.
+2. In HACS, open **⋮ → Custom repositories**. Add `https://github.com/SytxLabs/SpoolBeacon` with type **Integration**,
+   then install **SpoolBeacon** and restart Home Assistant.
+   Without HACS, copy `custom_components/spoolbeacon` into your HA `config/custom_components/` folder instead.
+3. Open **Settings → Devices & services → Add integration → SpoolBeacon**. Enter the base URL
+   (e.g. `http://192.168.1.20:8080`) and the API key.
+
+> API keys have no scopes, so every key can read and write everything. Use a dedicated key for Home Assistant.
+
+## Entities
+
+| Entity | Type | Notes |
+|---|---|---|
+| `<spool> Remaining` | sensor (g) | One device per active spool. Attributes: `spool_id`, `spool_code`, `material`, `manufacturer`, `color_name`, `color_hex`, `color_hex_2`, `storage_location`, `status`, `fill_percent`, `empty_weight_g`, `below_min` |
+| `<spool> Fill level` | sensor (%) | |
+| `SpoolBeacon Spools below minimum` | sensor | Count of spools under the minimum stock. Attributes list the spools |
+| `SpoolBeacon Total <material>` | sensor (g) | Remaining grams per material, excluding archived spools |
+| `<printer> <slot>` | select | Which spool is loaded in the slot. Changing it calls SpoolBeacon |
+| `<printer> Auto deduct usage` | switch (config) | When off, usage reports for this printer are ignored |
+| `SpoolBeacon Minimum stock per spool` | number (config, g) | `0` disables the low-stock count |
+| `SpoolBeacon Scale tolerance` | number (config, g) | Gross readings closer than this to the stored weight are ignored |
+
+Spools that are archived or deleted in SpoolBeacon become `unavailable`. You can remove their devices manually.
+
+## Services
+
+| Service | Fields |
+|---|---|
+| `spoolbeacon.set_weight` | `spool_id`, `weight_g`, `mode` (`net` or `gross`) |
+| `spoolbeacon.consume` | `spool_id`, `used_g` |
+| `spoolbeacon.assign_spool` | `printer_id`, `slot_key`, `spool_id` (omit to clear the slot) |
+| `spoolbeacon.scale_reading` | `gross_g`: stores a reading without a spool |
+| `spoolbeacon.assign_scale_reading` | `spool_id`: applies the latest reading (max. 10 minutes old) |
+| `spoolbeacon.report_print_usage` | `printer_id`, `usage` (list of `{slot_key, used_g}`), `status`, `progress_pct`, `external_id`, `print_name` |
+
+Every service also takes `config_entry_id`, which you need only if you run several SpoolBeacon instances. Each service
+returns the API response, so you can use `response_variable` in scripts.
+
+Printer IDs are shown on the **Printers** page in SpoolBeacon. Slot keys are shown under each slot. Spool IDs are
+the `spool_id` attribute of the remaining-weight sensor.
+
+## Setup in SpoolBeacon
+
+1. **More → Printers**: add your printer and pick a slot layout. The *Bambu Lab H2D* preset creates `ams1-1` …
+   `ams1-4`, `ext-left` and `ext-right`. *Bambu Lab H2D (2 AMS)* adds `ams2-1` … `ams2-4`. You can add more
+   slots by hand, e.g. for a third AMS.
+2. Set the **empty spool weight** on each manufacturer, as the default for all of its products. You can override
+   it on a product or a single spool. Weigh one empty spool of each brand to get the value.
+3. **Settings → Inventory → Stock & Scale**: set the minimum stock and the scale tolerance, or change them later
+   from HA.
+
+## Example: ESPHome scale
+
+Option A sends the reading through HA. First, the scale sensor triggers an automation that stores the reading:
+
+```yaml
+automation:
+  - alias: "Spool scale: store reading"
+    trigger:
+      - platform: state
+        entity_id: sensor.spool_scale_weight
+        for: "00:00:03"          # wait until the value has settled
+    condition:
+      - condition: numeric_state
+        entity_id: sensor.spool_scale_weight
+        above: 50                # ignore an empty scale
+    action:
+      - service: spoolbeacon.scale_reading
+        data:
+          gross_g: "{{ states('sensor.spool_scale_weight') | float }}"
+```
+
+Then pick the spool on the dashboard and apply the reading, for example with this script behind a button:
+
+```yaml
+script:
+  assign_weighing:
+    alias: "Assign last weighing"
+    fields:
+      spool_id:
+        selector:
+          number: { min: 1, mode: box }
+    sequence:
+      - service: spoolbeacon.assign_scale_reading
+        data:
+          spool_id: "{{ spool_id }}"
+```
+
+If the spool is already known, for example because the QR label was scanned, skip the stored reading and call
+`spoolbeacon.set_weight` with `mode: gross` directly.
+
+Option B lets ESPHome post straight to SpoolBeacon with
+[`http_request`](https://esphome.io/components/http_request.html). The request is
+`POST /api/v1/scale/readings` with the body `{"gross_g": <value>}` and the header `Authorization: Bearer <key>`.
+
+## Example: Bambu Lab print finished → deduct usage
+
+SpoolBeacon does not talk to the printer. Home Assistant reports the grams per slot when a print ends. The entity
+names below are placeholders: check what your Bambu Lab integration actually provides (print status, task name,
+progress, print weight, active tray) and adapt the templates.
+
+```yaml
+automation:
+  - alias: "H2D: report filament usage to SpoolBeacon"
+    trigger:
+      - platform: state
+        entity_id: sensor.h2d_print_status
+        to: ["finish", "failed"]
+    action:
+      - service: spoolbeacon.report_print_usage
+        data:
+          printer_id: 1
+          external_id: "{{ states('sensor.h2d_task_id') }}"     # same job is never deducted twice
+          print_name: "{{ states('sensor.h2d_task_name') }}"
+          status: "{{ 'done' if trigger.to_state.state == 'finish' else 'failed' }}"
+          progress_pct: "{{ states('sensor.h2d_print_progress') | float(100) }}"
+          usage:
+            # Single-colour print: total weight from the active slot.
+            - slot_key: "ams1-1"
+              used_g: "{{ states('sensor.h2d_print_weight') | float(0) }}"
+```
+
+For multi-colour prints, send one `usage` entry per slot. For a failed or cancelled print, send the full planned
+grams per slot. SpoolBeacon scales them by `progress_pct`. Slots without a spool are skipped and listed in the
+response.
+
+Turn the printer's **Auto deduct usage** switch off to pause deduction. While it is off, reports are acknowledged
+and ignored.
+
+## Example: low-stock notification
+
+```yaml
+automation:
+  - alias: "SpoolBeacon: low stock"
+    trigger:
+      - platform: numeric_state
+        entity_id: sensor.spoolbeacon_spools_below_min
+        above: 0
+    action:
+      - service: notify.notify
+        data:
+          title: "Filament running low"
+          message: >
+            {{ state_attr('sensor.spoolbeacon_spools_below_min', 'spools') | join(', ') }}
+```

@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}{{ t('printers.index.title') }} – SpoolBeacon{% endblock %}
+
+{% set input_cls = "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30" %}
+
+{% block content %}
+
+<div class="mb-7">
+    <h1 class="text-xl font-bold text-white tracking-tight">{{ t('printers.index.title') }}</h1>
+    <p class="text-gray-500 text-sm mt-0.5">{{ t('printers.index.subtitle') }}</p>
+</div>
+
+{% if not is_viewer %}
+<div class="card p-5 mb-6">
+    <div class="pb-3 border-b border-gray-800 mb-4">
+        <p class="text-sm font-medium text-gray-200">{{ t('printers.index.new_title') }}</p>
+    </div>
+    <form method="POST" action="/printers/new" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div>
+            <label for="printer-name" class="block text-xs text-gray-400 mb-1.5">{{ t('common.name') }} <span class="text-red-500">*</span></label>
+            <input type="text" id="printer-name" name="name" required maxlength="100" placeholder="e.g. H2D" class="{{ input_cls }}">
+        </div>
+        <div>
+            <label for="printer-model" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.index.model_label') }} ({{ t('common.optional') }})</label>
+            <input type="text" id="printer-model" name="model" maxlength="100" placeholder="e.g. Bambu Lab H2D" class="{{ input_cls }}">
+        </div>
+        <div>
+            <label for="printer-preset" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.index.preset_label') }}</label>
+            <select id="printer-preset" name="preset" class="{{ input_cls }}">
+                {% for p in presets %}
+                <option value="{{ p }}">{{ t('printers.presets.' ~ p) }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn-primary">{{ t('printers.index.create_button') }}</button>
+    </form>
+</div>
+{% endif %}
+
+{% if not printers %}
+<div class="card p-8 text-center">
+    <p class="text-sm text-gray-500">{{ t('printers.index.empty') }}</p>
+</div>
+{% endif %}
+
+{% for printer in printers %}
+<div class="card p-5 mb-6 space-y-4">
+    <div class="pb-3 border-b border-gray-800 flex items-center justify-between gap-3">
+        <div>
+            <p class="text-sm font-medium text-gray-200">{{ printer.name }}</p>
+            <p class="text-xs text-gray-600 mt-0.5">
+                ID {{ printer.id }}{% if printer.model %} · {{ printer.model }}{% endif %} ·
+                {% if printer.auto_deduct %}<span class="text-emerald-400">{{ t('printers.index.auto_deduct_on') }}</span>{% else %}<span class="text-amber-400">{{ t('printers.index.auto_deduct_off') }}</span>{% endif %}
+            </p>
+        </div>
+        {% if not is_viewer %}
+        <form method="POST" action="/printers/{{ printer.id }}/delete"
+              onsubmit="return confirm({{ t('printers.index.delete_confirm', name=printer.name)|tojson }})">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-ghost text-xs">{{ t('common.delete') }}</button>
+        </form>
+        {% endif %}
+    </div>
+
+    {# Slot → spool assignment #}
+    {% if printer.slots %}
+    <form method="POST" action="/printers/{{ printer.id }}/slots" class="space-y-3">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        {% for slot in printer.slots %}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+            <div>
+                <p class="text-sm text-gray-300">{{ slot.display_label }}</p>
+                <p class="text-xs text-gray-600 font-mono">{{ slot.slot_key }}</p>
+            </div>
+            <div class="sm:col-span-2 flex items-center gap-2">
+                {% set current = slot.spool %}
+                <select name="slot_{{ slot.id }}" class="{{ input_cls }}" {% if is_viewer %}disabled{% endif %}>
+                    <option value="">{{ t('printers.index.slot_empty') }}</option>
+                    {% if current and current not in spools %}
+                    <option value="{{ current.id }}" selected>{{ current.spool_code }}</option>
+                    {% endif %}
+                    {% for s in spools %}
+                    <option value="{{ s.id }}" {% if slot.spool_id == s.id %}selected{% endif %}>
+                        {{ s.spool_code }} – {{ s.filament_product.display_name }} ({{ s.remaining_weight_g|int }} g)
+                    </option>
+                    {% endfor %}
+                </select>
+                {% if not is_viewer %}
+                <button type="submit" form="slot-delete-{{ slot.id }}" class="btn-ghost text-xs flex-shrink-0"
+                        title="{{ t('printers.index.slot_delete') }}">✕</button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+        {% if not is_viewer %}
+        <div class="pt-1">
+            <button type="submit" class="btn-primary">{{ t('printers.index.save_slots') }}</button>
+        </div>
+        {% endif %}
+    </form>
+    {% if not is_viewer %}
+    {% for slot in printer.slots %}
+    <form id="slot-delete-{{ slot.id }}" method="POST" action="/printers/{{ printer.id }}/slots/{{ slot.id }}/delete" class="hidden">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    </form>
+    {% endfor %}
+    {% endif %}
+    {% else %}
+    <p class="text-xs text-gray-600">{{ t('printers.index.no_slots') }}</p>
+    {% endif %}
+
+    {% if not is_viewer %}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-gray-800">
+        {# Add slot #}
+        <form method="POST" action="/printers/{{ printer.id }}/slots/new" class="grid grid-cols-3 gap-2 items-end">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label class="block text-xs text-gray-400 mb-1.5">{{ t('printers.index.slot_key_label') }}</label>
+                <input type="text" name="slot_key" required maxlength="32" placeholder="ams2-1" class="{{ input_cls }} font-mono">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-400 mb-1.5">{{ t('printers.index.slot_label_label') }}</label>
+                <input type="text" name="label" maxlength="100" placeholder="AMS 2 · Slot 1" class="{{ input_cls }}">
+            </div>
+            <button type="submit" class="btn-ghost">{{ t('printers.index.add_slot') }}</button>
+        </form>
+
+        {# Edit printer #}
+        <form method="POST" action="/printers/{{ printer.id }}/edit" class="grid grid-cols-3 gap-2 items-end">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label class="block text-xs text-gray-400 mb-1.5">{{ t('common.name') }}</label>
+                <input type="text" name="name" required maxlength="100" value="{{ printer.name }}" class="{{ input_cls }}">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-400 mb-1.5">{{ t('printers.index.model_label') }}</label>
+                <input type="text" name="model" maxlength="100" value="{{ printer.model or '' }}" class="{{ input_cls }}">
+            </div>
+            <div class="flex items-center gap-2">
+                <label class="flex items-center gap-1.5 text-xs text-gray-400">
+                    <input type="checkbox" name="auto_deduct" value="1" {% if printer.auto_deduct %}checked{% endif %}>
+                    {{ t('printers.index.auto_deduct_label') }}
+                </label>
+                <button type="submit" class="btn-ghost">{{ t('common.save') }}</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+</div>
+{% endfor %}
+
+{% endblock %}

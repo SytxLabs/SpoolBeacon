@@ -42,6 +42,7 @@ def create_app(config_class=Config) -> Quart:
     from .routes.prints import prints_bp
     from .routes.api import api_bp
     from .routes.api_keys import api_keys_bp
+    from .routes.printers import printers_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
@@ -54,6 +55,7 @@ def create_app(config_class=Config) -> Quart:
     app.register_blueprint(prints_bp)
     app.register_blueprint(api_bp)
     app.register_blueprint(api_keys_bp)
+    app.register_blueprint(printers_bp)
 
     @app.before_request
     async def load_locale():

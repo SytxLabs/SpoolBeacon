@@ -223,6 +223,15 @@
                 </select>
             </div>
         </div>
+        <div>
+            <label for="empty_spool_weight_g" class="block text-xs text-gray-400 mb-1.5">{{ t('tare.empty_weight_label') }} ({{ t('common.optional') }})</label>
+            <input type="number" id="empty_spool_weight_g" name="empty_spool_weight_g"
+                   value="{{ field_val('empty_spool_weight_g') }}"
+                   step="0.1" min="0" placeholder="e.g. 250"
+                   class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white
+                          placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
+            <p class="text-xs text-gray-600 mt-1">{{ t('tare.product_hint') }}</p>
+        </div>
     </div>
 
     <!-- Notes -->

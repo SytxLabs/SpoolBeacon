@@ -31,6 +31,7 @@ def _spool_dict(s: Spool) -> dict:
         "status": s.status.value,
         "initial_weight_g": s.initial_weight_g,
         "remaining_weight_g": s.remaining_weight_g,
+        "empty_weight_g": s.empty_weight_g,
         "storage_location": s.storage_location,
         "storage_status": s.storage_status.value,
         "opened_at": s.opened_at.isoformat() if s.opened_at else None,
@@ -73,11 +74,13 @@ async def export_bundle(session) -> dict:
         "manufacturers": [
             {
                 "name": m.name, "website": m.website, "notes": m.notes,
+                "empty_spool_weight_g": m.empty_spool_weight_g,
                 "products": [
                     {
                         "name": p.name, "material": p.material, "color_name": p.color_name,
                         "color_hex": p.color_hex, "color_name_2": p.color_name_2, "color_hex_2": p.color_hex_2,
                         "diameter_mm": p.diameter_mm, "nominal_weight_g": p.nominal_weight_g, "notes": p.notes,
+                        "empty_spool_weight_g": p.empty_spool_weight_g,
                         "shop_links": [
                             {
                                 "shop_name": sl.shop_name, "url": sl.url, "currency": sl.currency,
@@ -135,7 +138,10 @@ async def _upsert_manufacturer(session, data: dict) -> tuple[Manufacturer, bool]
     )).scalar_one_or_none()
     if m:
         return m, False
-    m = Manufacturer(name=data["name"], website=data.get("website"), notes=data.get("notes"))
+    m = Manufacturer(
+        name=data["name"], website=data.get("website"), notes=data.get("notes"),
+        empty_spool_weight_g=data.get("empty_spool_weight_g"),
+    )
     session.add(m)
     await session.flush()
     return m, True
@@ -154,7 +160,7 @@ async def _upsert_product(session, mfr_id: int, data: dict) -> tuple[FilamentPro
         manufacturer_id=mfr_id, name=data["name"], material=data["material"], color_name=data["color_name"],
         color_hex=data.get("color_hex"), color_name_2=data.get("color_name_2"), color_hex_2=data.get("color_hex_2"),
         diameter_mm=data.get("diameter_mm", 1.75), nominal_weight_g=data.get("nominal_weight_g", 1000),
-        notes=data.get("notes"),
+        empty_spool_weight_g=data.get("empty_spool_weight_g"), notes=data.get("notes"),
     )
     session.add(p)
     await session.flush()
@@ -224,7 +230,8 @@ async def _upsert_spool(session, product_id: int, purchase_line_id: int | None, 
     sp = Spool(
         filament_product_id=product_id, purchase_line_id=purchase_line_id, spool_code=data["spool_code"],
         status=SpoolStatus(data.get("status", "new")), initial_weight_g=data["initial_weight_g"],
-        remaining_weight_g=data["remaining_weight_g"], storage_location=data.get("storage_location"),
+        remaining_weight_g=data["remaining_weight_g"], empty_weight_g=data.get("empty_weight_g"),
+        storage_location=data.get("storage_location"),
         storage_status=StorageStatus(data.get("storage_status", "unknown")),
         opened_at=datetime.fromisoformat(data["opened_at"]) if data.get("opened_at") else None,
         last_dried_at=datetime.fromisoformat(data["last_dried_at"]) if data.get("last_dried_at") else None,

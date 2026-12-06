@@ -12,10 +12,14 @@ from app.database import get_db
 from app.models.api_key import ApiKey
 from app.models.filament import FilamentProduct, Manufacturer
 from app.models.print_job import PrintJob, PrintJobLine, PrintJobStatus
+from app.models.printer import Printer, PrinterSlot
+from app.models.scale_reading import ScaleReading
 from app.models.spool import Spool, SpoolStatus
 from app.print_job_service import (
     create_print_job, deduct_filament, restore_filament, find_insufficient_lines,
 )
+from app.settings_service import get_all as get_settings, set_many as set_settings
+from app.spool_service import apply_remaining, effective_empty_weight, net_from_gross
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -159,15 +163,7 @@ async def patch_spool(spool_id: int):
         )).scalar_one_or_none()
         if not spool:
             return await _json_error(404, "Spool not found")
-        spool.remaining_weight_g = remaining
-        spool.last_weight_update_at = datetime.datetime.utcnow()
-        spool.last_weight_update_source = "api"
-        if remaining <= 0:
-            spool.status = SpoolStatus.empty
-        elif spool.fill_percent < 20:
-            spool.status = SpoolStatus.almost_empty
-        elif spool.status in (SpoolStatus.new, SpoolStatus.empty):
-            spool.status = SpoolStatus.opened
+        apply_remaining(spool, remaining, "api")
         await session.flush()
         await session.refresh(spool)
         return jsonify(_spool_dict(spool))
@@ -186,6 +182,8 @@ def _spool_dict(s: Spool) -> dict:
         "storage_status": s.storage_status.value,
         "opened_at": s.opened_at.isoformat() if s.opened_at else None,
         "last_dried_at": s.last_dried_at.isoformat() if s.last_dried_at else None,
+        "last_weight_update_at": s.last_weight_update_at.isoformat() if s.last_weight_update_at else None,
+        "last_weight_update_source": s.last_weight_update_source,
         "created_at": s.created_at.isoformat() if s.created_at else None,
     }
     if "filament_product" in s.__dict__ and s.__dict__["filament_product"] is not None:
@@ -195,7 +193,448 @@ def _spool_dict(s: Spool) -> dict:
         d["manufacturer"] = mfr.name if mfr else None
         d["material"] = p.material
         d["color_name"] = p.color_name
+        d["color_hex"] = p.color_hex
+        d["color_name_2"] = p.color_name_2
+        d["color_hex_2"] = p.color_hex_2
+        if mfr is not None:
+            d["empty_weight_g"] = effective_empty_weight(s)
     return d
+
+
+def _spool_query():
+    return select(Spool).options(
+        selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer)
+    )
+
+
+def _float_setting(settings: dict, key: str) -> float:
+    try:
+        return max(0.0, float(settings.get(key) or 0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _parse_non_negative(data: dict, key: str) -> float | None:
+    try:
+        value = float(data[key])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return value if value >= 0 else None
+
+
+async def _weigh(session, spool: Spool, gross_g: float) -> tuple[dict | None, str | None]:
+    """Apply a gross scale reading to a spool. Returns (result, error)."""
+    net = net_from_gross(spool, gross_g)
+    if net is None:
+        return None, (
+            f"No empty spool weight known for {spool.spool_code}; set it on the spool, "
+            "product or manufacturer"
+        )
+    if net < 0:
+        return None, f"Gross weight {gross_g} g is below the empty spool weight"
+    tolerance = _float_setting(await get_settings(session), "scale.tolerance_g")
+    updated = abs(net - spool.remaining_weight_g) > tolerance
+    if updated:
+        apply_remaining(spool, net, "scale")
+        await session.flush()
+    return {
+        "updated": updated,
+        "gross_g": gross_g,
+        "net_g": round(net, 1),
+        "tolerance_g": tolerance,
+        "spool": _spool_dict(spool),
+    }, None
+
+
+@api_bp.get("/v1/spools/by-code/<path:code>")
+@api_key_required
+async def get_spool_by_code(code: str):
+    async with get_db() as session:
+        spool = (await session.execute(
+            _spool_query().where(Spool.spool_code == code)
+        )).scalar_one_or_none()
+    if not spool:
+        return await _json_error(404, "Spool not found")
+    return jsonify(_spool_dict(spool))
+
+
+@api_bp.post("/v1/spools/<int:spool_id>/weigh")
+@api_key_required
+async def weigh_spool(spool_id: int):
+    data = await request.get_json(silent=True) or {}
+    gross = _parse_non_negative(data, "gross_g")
+    if gross is None:
+        return await _json_error(400, "'gross_g' must be a non-negative number")
+    async with get_db() as session:
+        spool = (await session.execute(
+            _spool_query().where(Spool.id == spool_id).with_for_update()
+        )).scalar_one_or_none()
+        if not spool:
+            return await _json_error(404, "Spool not found")
+        result, error = await _weigh(session, spool, gross)
+    if error:
+        return await _json_error(422, error)
+    return jsonify(result)
+
+
+@api_bp.post("/v1/spools/<int:spool_id>/consume")
+@api_key_required
+async def consume_spool(spool_id: int):
+    data = await request.get_json(silent=True) or {}
+    used = _parse_non_negative(data, "used_g")
+    if used is None:
+        return await _json_error(400, "'used_g' must be a non-negative number")
+    async with get_db() as session:
+        spool = (await session.execute(
+            _spool_query().where(Spool.id == spool_id).with_for_update()
+        )).scalar_one_or_none()
+        if not spool:
+            return await _json_error(404, "Spool not found")
+        apply_remaining(spool, spool.remaining_weight_g - used, "api-consume")
+        await session.flush()
+        return jsonify(_spool_dict(spool))
+
+
+_SCALE_READING_MAX_AGE = datetime.timedelta(minutes=10)
+
+
+@api_bp.post("/v1/scale/readings")
+@api_key_required
+async def create_scale_reading():
+    data = await request.get_json(silent=True) or {}
+    gross = _parse_non_negative(data, "gross_g")
+    if gross is None:
+        return await _json_error(400, "'gross_g' must be a non-negative number")
+    async with get_db() as session:
+        reading = ScaleReading(gross_g=gross, created_at=datetime.datetime.utcnow())
+        session.add(reading)
+        await session.flush()
+        return jsonify({
+            "id": reading.id,
+            "gross_g": reading.gross_g,
+            "created_at": reading.created_at.isoformat(),
+        }), 201
+
+
+@api_bp.post("/v1/scale/assign")
+@api_key_required
+async def assign_scale_reading():
+    data = await request.get_json(silent=True) or {}
+    try:
+        spool_id = int(data["spool_id"])
+    except (KeyError, TypeError, ValueError):
+        return await _json_error(400, "'spool_id' (int) required")
+
+    async with get_db() as session:
+        cutoff = datetime.datetime.utcnow() - _SCALE_READING_MAX_AGE
+        reading = await session.scalar(
+            select(ScaleReading)
+            .where(ScaleReading.consumed_at.is_(None), ScaleReading.created_at >= cutoff)
+            .order_by(ScaleReading.created_at.desc(), ScaleReading.id.desc())
+            .limit(1)
+            .with_for_update()
+        )
+        if not reading:
+            return await _json_error(404, "No unassigned scale reading from the last 10 minutes")
+        spool = (await session.execute(
+            _spool_query().where(Spool.id == spool_id).with_for_update()
+        )).scalar_one_or_none()
+        if not spool:
+            return await _json_error(404, "Spool not found")
+        result, error = await _weigh(session, spool, reading.gross_g)
+        if error:
+            return await _json_error(422, error)
+        reading.consumed_at = datetime.datetime.utcnow()
+        result["reading_id"] = reading.id
+        return jsonify(result)
+
+
+# ── Printers / slots ─────────────────────────────────────────────────────────
+
+def _printer_query():
+    return select(Printer).options(selectinload(Printer.slots).selectinload(PrinterSlot.spool))
+
+
+def _printer_dict(p: Printer) -> dict:
+    return {
+        "id": p.id,
+        "name": p.name,
+        "model": p.model,
+        "auto_deduct": p.auto_deduct,
+        "slots": [
+            {
+                "slot_key": sl.slot_key,
+                "label": sl.display_label,
+                "spool_id": sl.spool_id,
+                "spool_code": sl.spool.spool_code if sl.spool else None,
+            }
+            for sl in p.slots
+        ],
+    }
+
+
+@api_bp.get("/v1/printers")
+@api_key_required
+async def list_printers():
+    async with get_db() as session:
+        rows = (await session.execute(_printer_query().order_by(Printer.name))).scalars().all()
+    return jsonify([_printer_dict(p) for p in rows])
+
+
+@api_bp.get("/v1/printers/<int:printer_id>")
+@api_key_required
+async def get_printer(printer_id: int):
+    async with get_db() as session:
+        printer = (await session.execute(
+            _printer_query().where(Printer.id == printer_id)
+        )).scalar_one_or_none()
+    if not printer:
+        return await _json_error(404, "Printer not found")
+    return jsonify(_printer_dict(printer))
+
+
+@api_bp.patch("/v1/printers/<int:printer_id>")
+@api_key_required
+async def patch_printer(printer_id: int):
+    data = await request.get_json(silent=True) or {}
+    if not isinstance(data.get("auto_deduct"), bool):
+        return await _json_error(400, "Body must include boolean 'auto_deduct'")
+    async with get_db() as session:
+        printer = (await session.execute(
+            _printer_query().where(Printer.id == printer_id)
+        )).scalar_one_or_none()
+        if not printer:
+            return await _json_error(404, "Printer not found")
+        printer.auto_deduct = data["auto_deduct"]
+        await session.flush()
+        return jsonify(_printer_dict(printer))
+
+
+@api_bp.put("/v1/printers/<int:printer_id>/slots/<slot_key>")
+@api_key_required
+async def assign_slot(printer_id: int, slot_key: str):
+    data = await request.get_json(silent=True)
+    if not isinstance(data, dict) or "spool_id" not in data:
+        return await _json_error(400, "Body must include 'spool_id' (int or null)")
+    raw = data["spool_id"]
+    spool_id = None
+    if raw is not None:
+        try:
+            spool_id = int(raw)
+        except (TypeError, ValueError):
+            return await _json_error(400, "'spool_id' must be an integer or null")
+
+    async with get_db() as session:
+        slot = await session.scalar(
+            select(PrinterSlot).where(
+                PrinterSlot.printer_id == printer_id, PrinterSlot.slot_key == slot_key
+            )
+        )
+        if not slot:
+            return await _json_error(404, "Printer slot not found")
+        if spool_id is not None:
+            spool = await session.get(Spool, spool_id)
+            if not spool or spool.status == SpoolStatus.archived:
+                return await _json_error(404, "Spool not found or archived")
+            await unassign_spool_elsewhere(session, spool_id, keep_slot_id=slot.id)
+        slot.spool_id = spool_id
+        await session.flush()
+        printer = (await session.execute(
+            _printer_query().where(Printer.id == printer_id).execution_options(populate_existing=True)
+        )).scalar_one()
+        return jsonify(_printer_dict(printer))
+
+
+async def unassign_spool_elsewhere(session, spool_id: int, keep_slot_id: int | None) -> None:
+    """A physical spool can only sit in one slot; clear it from every other slot."""
+    others = (await session.execute(
+        select(PrinterSlot).where(PrinterSlot.spool_id == spool_id)
+    )).scalars().all()
+    for other in others:
+        if other.id != keep_slot_id:
+            other.spool_id = None
+
+
+_USAGE_STATUSES = ("done", "failed", "cancelled")
+
+
+@api_bp.post("/v1/printers/<int:printer_id>/usage")
+@api_key_required
+async def report_usage(printer_id: int):
+    data = await request.get_json(silent=True) or {}
+    status = data.get("status", "done")
+    if status not in _USAGE_STATUSES:
+        return await _json_error(400, f"Invalid status. Valid values: {list(_USAGE_STATUSES)}")
+    try:
+        progress = float(data.get("progress_pct", 100))
+    except (TypeError, ValueError):
+        return await _json_error(400, "'progress_pct' must be a number")
+    if not 0 <= progress <= 100:
+        return await _json_error(400, "'progress_pct' must be between 0 and 100")
+    usage = data.get("usage")
+    if not usage or not isinstance(usage, list):
+        return await _json_error(400, "'usage' must be a non-empty array")
+    external_id = str(data["external_id"])[:128] if data.get("external_id") else None
+
+    entries = []
+    for i, entry in enumerate(usage):
+        if not isinstance(entry, dict) or not entry.get("slot_key"):
+            return await _json_error(400, f"Usage entry {i + 1}: 'slot_key' required")
+        used = _parse_non_negative(entry, "used_g")
+        if used is None:
+            return await _json_error(400, f"Usage entry {i + 1}: 'used_g' must be a non-negative number")
+        entries.append((str(entry["slot_key"]), used))
+
+    factor = 1.0 if status == "done" else progress / 100.0
+
+    async with get_db() as session:
+        printer = (await session.execute(
+            select(Printer)
+            .options(
+                selectinload(Printer.slots)
+                .selectinload(PrinterSlot.spool)
+                .selectinload(Spool.filament_product)
+                .selectinload(FilamentProduct.manufacturer)
+            )
+            .where(Printer.id == printer_id)
+        )).scalar_one_or_none()
+        if not printer:
+            return await _json_error(404, "Printer not found")
+
+        if external_id:
+            existing = await session.scalar(
+                select(PrintJob).options(selectinload(PrintJob.lines))
+                .where(PrintJob.external_id == external_id)
+            )
+            if existing:
+                return jsonify({"deducted": False, "duplicate": True, "job": _job_dict(existing)})
+
+        if not printer.auto_deduct:
+            return jsonify({"deducted": False, "reason": "auto_deduct is disabled for this printer"})
+
+        slots = {sl.slot_key: sl for sl in printer.slots}
+        per_spool: dict[int, list] = {}
+        skipped = []
+        for slot_key, used in entries:
+            slot = slots.get(slot_key)
+            grams = round(used * factor, 2)
+            if not slot or not slot.spool:
+                skipped.append({"slot_key": slot_key, "used_g": grams, "reason": "no spool assigned"})
+                continue
+            if grams <= 0:
+                continue
+            bucket = per_spool.setdefault(slot.spool.id, [slot.spool, 0.0])
+            bucket[1] += grams
+
+        if not per_spool:
+            return jsonify({"deducted": False, "skipped": skipped})
+
+        now = datetime.datetime.utcnow()
+        job = await create_print_job(
+            session,
+            external_id=external_id,
+            print_name=str(data.get("print_name") or f"{printer.name} print")[:200],
+            notes=f"Reported for {printer.name} ({status}, {progress:g}% progress)",
+            status=PrintJobStatus.done,
+            printed_at=now,
+            completed_at=now,
+            created_at=now,
+        )
+        for spool, grams in per_spool.values():
+            session.add(PrintJobLine(
+                print_job_id=job.id,
+                spool_id=spool.id,
+                spool_code=spool.spool_code,
+                product_name=spool.filament_product.display_name[:200],
+                used_g=grams,
+            ))
+            # The print already happened physically, so deduct even if it overdraws the spool.
+            apply_remaining(spool, spool.remaining_weight_g - grams, "printer-usage")
+        await session.flush()
+
+        refreshed = (await session.execute(
+            select(PrintJob).options(selectinload(PrintJob.lines)).where(PrintJob.id == job.id)
+        )).scalar_one()
+        return jsonify({"deducted": True, "skipped": skipped, "job": _job_dict(refreshed)}), 201
+
+
+# ── Settings / Home Assistant ────────────────────────────────────────────────
+
+_API_SETTINGS = {
+    "stock_min_weight_g": "stock.min_weight_g",
+    "scale_tolerance_g": "scale.tolerance_g",
+}
+
+
+def _settings_dict(settings: dict) -> dict:
+    return {name: _float_setting(settings, key) for name, key in _API_SETTINGS.items()}
+
+
+@api_bp.get("/v1/settings")
+@api_key_required
+async def get_api_settings():
+    async with get_db() as session:
+        settings = await get_settings(session)
+    return jsonify(_settings_dict(settings))
+
+
+@api_bp.patch("/v1/settings")
+@api_key_required
+async def patch_api_settings():
+    data = await request.get_json(silent=True) or {}
+    updates = {}
+    for name, key in _API_SETTINGS.items():
+        if name not in data:
+            continue
+        value = _parse_non_negative(data, name)
+        if value is None:
+            return await _json_error(400, f"'{name}' must be a non-negative number")
+        updates[key] = f"{value:g}"
+    if not updates:
+        return await _json_error(400, f"Body must include one of: {list(_API_SETTINGS)}")
+    async with get_db() as session:
+        await set_settings(session, updates)
+        await session.flush()
+        settings = await get_settings(session)
+    return jsonify(_settings_dict(settings))
+
+
+@api_bp.get("/v1/ha/state")
+@api_key_required
+async def ha_state():
+    """Aggregated snapshot for the Home Assistant integration's coordinator."""
+    async with get_db() as session:
+        spools = (await session.execute(
+            _spool_query().where(Spool.status != SpoolStatus.archived).order_by(Spool.id)
+        )).scalars().all()
+        printers = (await session.execute(_printer_query().order_by(Printer.name))).scalars().all()
+        settings = await get_settings(session)
+
+    min_weight = _float_setting(settings, "stock.min_weight_g")
+    totals: dict[str, float] = {}
+    for s in spools:
+        material = s.filament_product.material
+        totals[material] = round(totals.get(material, 0.0) + s.remaining_weight_g, 1)
+    below_min = [s.id for s in spools if min_weight > 0 and s.remaining_weight_g < min_weight]
+
+    spool_items = []
+    for s in spools:
+        item = _spool_dict(s)
+        item["label"] = f"{s.spool_code} – {s.filament_product.display_name}"
+        item["below_min"] = s.id in below_min
+        spool_items.append(item)
+
+    return jsonify({
+        "spools": spool_items,
+        "printers": [_printer_dict(p) for p in printers],
+        "stats": {
+            "spools_below_min": len(below_min),
+            "spools_below_min_ids": below_min,
+            "total_by_material_g": totals,
+            "active_spools": len(spools),
+        },
+        "settings": _settings_dict(settings),
+    })
 
 
 _MAX_PER_PAGE = 100

@@ -10,6 +10,9 @@ _DEFAULTS: dict[str, str] = {
     "spool.code_template": "SB-{product_id}-{line_id}-{timestamp}-{seq:02d}",
     # print job codes
     "print.code_template": "PJ-{date}-{seq:03d}",
+    # stock / scale (0 = minimum-stock warning off)
+    "stock.min_weight_g": "0",
+    "scale.tolerance_g": "2",
     # scheduler
     "scheduler.enabled": "0",
     "scheduler.interval_minutes": "360",
