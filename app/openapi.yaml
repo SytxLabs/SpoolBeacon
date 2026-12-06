@@ -2,7 +2,7 @@ openapi: "3.1.0"
 
 info:
   title: SpoolBeacon API
-  version: "1.0.0"
+  version: "1.1.0"
   description: >
     REST API for SpoolBeacon filament inventory.
     Authenticate via **API Keys** (`/api-keys` page, admin only).
@@ -121,6 +121,115 @@ components:
         color_name:
           type: string
           description: Only present when loaded via /spools endpoints
+        color_hex:
+          type: ["string", "null"]
+          description: Only present when loaded via /spools endpoints
+        color_name_2:
+          type: ["string", "null"]
+        color_hex_2:
+          type: ["string", "null"]
+        empty_weight_g:
+          type: ["number", "null"]
+          description: >
+            Effective empty-spool (tare) weight: spool override, else product,
+            else manufacturer default. Only present when loaded via /spools endpoints.
+        last_weight_update_at:
+          type: ["string", "null"]
+          format: date-time
+        last_weight_update_source:
+          type: ["string", "null"]
+          description: e.g. api, manual, scale, print-log, printer-usage
+
+    WeighResult:
+      type: object
+      properties:
+        updated:
+          type: boolean
+          description: False when the net weight is within the configured scale tolerance
+        gross_g:
+          type: number
+        net_g:
+          type: number
+        tolerance_g:
+          type: number
+        reading_id:
+          type: integer
+          description: Only for /scale/assign
+        spool:
+          $ref: "#/components/schemas/Spool"
+
+    PrinterSlot:
+      type: object
+      properties:
+        slot_key:
+          type: string
+          example: ams1-1
+        label:
+          type: string
+        spool_id:
+          type: ["integer", "null"]
+        spool_code:
+          type: ["string", "null"]
+
+    Printer:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        model:
+          type: ["string", "null"]
+        auto_deduct:
+          type: boolean
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrinterSlot"
+
+    UsageReport:
+      type: object
+      required: [usage]
+      properties:
+        external_id:
+          type: string
+          description: Printer-side job id. A repeated id is not deducted twice.
+        print_name:
+          type: string
+        status:
+          type: string
+          enum: [done, failed, cancelled]
+          default: done
+        progress_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 100
+          description: For failed/cancelled prints, used_g is scaled by this percentage
+        usage:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [slot_key, used_g]
+            properties:
+              slot_key:
+                type: string
+              used_g:
+                type: number
+                minimum: 0
+
+    ApiSettings:
+      type: object
+      properties:
+        stock_min_weight_g:
+          type: number
+          minimum: 0
+          description: Spools below this remaining weight count as low stock (0 = off)
+        scale_tolerance_g:
+          type: number
+          minimum: 0
+          description: Weighings closer than this to the stored weight are ignored
 
     PrintJobLine:
       type: object
@@ -380,6 +489,392 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /spools/by-code/{code}:
+    get:
+      operationId: getSpoolByCode
+      summary: Look up a spool by its spool code (e.g. from a scanned label)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Spool"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /spools/{id}/weigh:
+    post:
+      operationId: weighSpool
+      summary: Report a gross scale reading for a spool
+      description: >
+        Net weight = gross minus the effective empty-spool weight. Readings within the
+        configured scale tolerance of the stored weight are not written.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gross_g]
+              properties:
+                gross_g:
+                  type: number
+                  minimum: 0
+            example:
+              gross_g: 1234.5
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeighResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          description: No empty-spool weight known, or gross below empty weight
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /spools/{id}/consume:
+    post:
+      operationId: consumeSpool
+      summary: Deduct grams from a spool
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [used_g]
+              properties:
+                used_g:
+                  type: number
+                  minimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Spool"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /scale/readings:
+    post:
+      operationId: createScaleReading
+      summary: Store a gross reading from a scale that does not know the spool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gross_g]
+              properties:
+                gross_g:
+                  type: number
+                  minimum: 0
+      responses:
+        "201":
+          description: Reading stored
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /scale/assign:
+    post:
+      operationId: assignScaleReading
+      summary: Apply the latest unassigned reading (max. 10 minutes old) to a spool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [spool_id]
+              properties:
+                spool_id:
+                  type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeighResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Spool not found, or no recent unassigned reading
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: No empty-spool weight known, or gross below empty weight
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /printers:
+    get:
+      operationId: listPrinters
+      summary: List printers with their slot assignments
+      responses:
+        "200":
+          description: Printers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Printer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /printers/{id}:
+    get:
+      operationId: getPrinter
+      summary: Get a printer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Printer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      operationId: patchPrinter
+      summary: Toggle automatic deduction for a printer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [auto_deduct]
+              properties:
+                auto_deduct:
+                  type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Printer"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /printers/{id}/slots/{slot_key}:
+    put:
+      operationId: assignSlot
+      summary: Assign a spool to a printer slot (null clears it)
+      description: A spool can only sit in one slot; it is removed from any other slot.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: slot_key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [spool_id]
+              properties:
+                spool_id:
+                  type: ["integer", "null"]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Printer"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /printers/{id}/usage:
+    post:
+      operationId: reportUsage
+      summary: Report filament usage of a finished, failed or cancelled print
+      description: >
+        Each slot_key is resolved to the assigned spool and deducted. Creates a
+        completed print job. No-op when auto_deduct is off for the printer or the
+        external_id was already reported. Unassigned slots are returned in `skipped`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsageReport"
+            example:
+              external_id: "123456789"
+              print_name: Benchy
+              status: done
+              usage:
+                - slot_key: ams1-1
+                  used_g: 12.3
+      responses:
+        "200":
+          description: Not deducted (auto_deduct off, duplicate, or nothing to deduct)
+        "201":
+          description: Deducted; returns the created print job
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /settings:
+    get:
+      operationId: getSettings
+      summary: Stock and scale settings
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      operationId: patchSettings
+      summary: Update stock and scale settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApiSettings"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiSettings"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /ha/state:
+    get:
+      operationId: haState
+      summary: Aggregated snapshot for the Home Assistant integration
+      description: >
+        Active (non-archived) spools with label and below_min flag, printers with
+        slots, stock statistics and settings in one call.
+      responses:
+        "200":
+          description: State snapshot
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /prints:
     get:

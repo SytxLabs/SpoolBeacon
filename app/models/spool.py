@@ -33,6 +33,8 @@ class Spool(Base):
     status = Column(SAEnum(SpoolStatus), nullable=False, default=SpoolStatus.new)
     initial_weight_g = Column(Float, nullable=False)
     remaining_weight_g = Column(Float, nullable=False)
+    # Empty-spool (tare) weight override; falls back to product, then manufacturer default.
+    empty_weight_g = Column(Float, nullable=True)
     storage_location = Column(String(128), nullable=True)
     storage_status = Column(SAEnum(StorageStatus), nullable=False, default=StorageStatus.unknown)
     opened_at = Column(DateTime, nullable=True)

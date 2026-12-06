@@ -53,6 +53,8 @@ No test suite, no linter config exists (Pylint config in `.pylintrc`, run manual
 | `settings_bp` | `/settings` | `routes/settings.py` |
 | `users_bp` | `/users` | `routes/users.py` |
 | `health_bp` | `/health` | `routes/health.py` |
+| `printers_bp` | `/printers` | `routes/printers.py` |
+| `api_bp` | `/api/v1/...` | `routes/api.py` (bearer API keys, CSRF-exempt, spec in `app/openapi.yaml`) |
 
 **Error templates:** `app/templates/errors/{403,404,500}.html` — extend `base.html`.
 
@@ -63,6 +65,8 @@ Manufacturer → FilamentProduct ← PurchaseLine ← Purchase
 FilamentProduct → Spool (via purchase_line_id)
 FilamentProduct → ShopLink → PriceSnapshot
                   ShopLink → PriceAlertEvent
+Printer → PrinterSlot (slot_key e.g. "ams1-1") → Spool (spool_id, one slot per spool)
+ScaleReading (gross weight without a spool, applied via /api/v1/scale/assign)
 ShopRule  (domain-keyed scraping config, matched to ShopLink by URL domain)
 AppSetting (key/value table for all runtime config: scheduler, notifications, engine)
 ```
@@ -77,6 +81,10 @@ AppSetting (key/value table for all runtime config: scheduler, notifications, en
 **Shop adapters** (`app/shop_adapters/`): Subclass `BaseAdapter`, set `domain` and optionally `fetch_engine = "cloudscraper"`, implement `extract(html, url) → AdapterResult`. Register in `registry.py` via `_reg(YourAdapter())`. Currently registered: `3djake.de`, `prusa3d.com`, `anycubic.com`, `eu.store.bambulab.com`, `esun3dstore.com`, `esun3dstoreeu.com`, `elegoo.com`.
 
 **Price parsing:** `parse_price()` in `routes/shop_rules.py` handles Currency formats, plus JSON-LD key fragments. Import from there when needed elsewhere.
+
+**Spool weights:** All remaining-weight changes go through `apply_remaining()` in `app/spool_service.py` (clamps to 0..initial, sets `last_weight_update_*`, derives status). Empty-spool (tare) weight resolves spool → product → manufacturer via `effective_empty_weight()`. Gross scale readings use `net_from_gross()`; the `scale.tolerance_g` setting suppresses tiny changes.
+
+**Home Assistant:** HACS integration lives in `custom_components/spoolbeacon` (polls `GET /api/v1/ha/state`). Print usage arrives via `POST /api/v1/printers/{id}/usage` (slot_key → spool, idempotent per `external_id`, respects `Printer.auto_deduct`). Docs: `docs/home-assistant.md`. Keep `openapi.yaml`, README API table and the integration in sync when changing these endpoints.
 
 **Notification settings:** Stored in `AppSetting` key/value rows. Access via `app/settings_service.py` (`get_all` / `set_many`). Send via `app/notification_service.py`. Keys: `discord.enabled`, `discord.webhook_url`, `smtp.*`.
 

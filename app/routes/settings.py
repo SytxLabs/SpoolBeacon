@@ -15,6 +15,7 @@ from app.models.print_job import PrintJob
 from app.code_template import generate_code, SPOOL_DEFAULT_TEMPLATE, PRINT_DEFAULT_TEMPLATE, AVAILABLE_VARS
 from app.import_export_service import export_bundle, import_bundle
 from app.i18n import t, SUPPORTED_LOCALES, DEFAULT_LOCALE
+from app.spool_service import parse_optional_weight
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
 
@@ -87,6 +88,11 @@ async def save():
         }
         new_pw = form.get("smtp_password", "").strip()
         updates["smtp.password"] = new_pw if new_pw else current["smtp.password"]
+
+        # stock / scale: keep the stored value if the input is empty or invalid
+        for field, key in (("stock_min_weight_g", "stock.min_weight_g"), ("scale_tolerance_g", "scale.tolerance_g")):
+            value, ok = parse_optional_weight(form.get(field))
+            updates[key] = f"{value:g}" if ok and value is not None else current[key]
 
         await set_many(session, updates)
 

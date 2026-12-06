@@ -1,12 +1,10 @@
-import datetime
-
 from sqlalchemy import select, func
 from sqlalchemy.exc import IntegrityError
 
 from app.code_template import generate_code, PRINT_DEFAULT_TEMPLATE
 from app.models.print_job import PrintJob
-from app.models.spool import SpoolStatus
 from app.settings_service import get_all as get_settings
+from app.spool_service import apply_remaining
 
 _MAX_CODE_ATTEMPTS = 5
 
@@ -36,20 +34,12 @@ async def create_print_job(session, **job_kwargs) -> PrintJob:
     raise RuntimeError("Could not generate a unique print job code")
 
 
-def deduct_filament(job: PrintJob) -> None:
+def deduct_filament(job: PrintJob, source: str = "print-log") -> None:
     for line in job.lines:
         spool = line.spool
         if not spool:
             continue
-        spool.remaining_weight_g = max(0.0, spool.remaining_weight_g - line.used_g)
-        spool.last_weight_update_at = datetime.datetime.utcnow()
-        spool.last_weight_update_source = "print-log"
-        if spool.remaining_weight_g <= 0:
-            spool.status = SpoolStatus.empty
-        elif spool.fill_percent < 20:
-            spool.status = SpoolStatus.almost_empty
-        elif spool.status == SpoolStatus.new:
-            spool.status = SpoolStatus.opened
+        apply_remaining(spool, spool.remaining_weight_g - line.used_g, source)
 
 
 def restore_filament(job: PrintJob) -> None:
@@ -57,15 +47,7 @@ def restore_filament(job: PrintJob) -> None:
         spool = line.spool
         if not spool:
             continue
-        spool.remaining_weight_g = min(spool.initial_weight_g, spool.remaining_weight_g + line.used_g)
-        spool.last_weight_update_at = datetime.datetime.utcnow()
-        spool.last_weight_update_source = "print-log-reversal"
-        if spool.remaining_weight_g <= 0:
-            spool.status = SpoolStatus.empty
-        elif spool.fill_percent < 20:
-            spool.status = SpoolStatus.almost_empty
-        elif spool.status in (SpoolStatus.empty, SpoolStatus.almost_empty):
-            spool.status = SpoolStatus.opened
+        apply_remaining(spool, spool.remaining_weight_g + line.used_g, "print-log-reversal")
 
 
 def find_insufficient_lines(job: PrintJob) -> list[str]:

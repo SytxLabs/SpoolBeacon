@@ -42,6 +42,7 @@ nav:
   users: Users
   settings: Settings
   api_keys: API Keys
+  printers: Printers
   more: More
   admin: Admin
   toggle_menu: Toggle menu
@@ -141,6 +142,13 @@ settings:
       test_disabled_title: SMTP configuration incomplete
   inventory:
     section_title: Inventory
+    stock:
+      title: Stock & Scale
+      subtitle: Used by the REST API and the Home Assistant integration.
+      min_weight_label: Minimum stock per spool (g)
+      min_weight_hint: Spools below this remaining weight count as low stock. 0 disables the warning.
+      tolerance_label: Scale tolerance (g)
+      tolerance_hint: Weighings that differ less than this from the stored weight are ignored.
     spool_code:
       title: Spool Code Template
       subtitle: Pattern used when generating spool codes. Changes apply to new spools only.
@@ -817,3 +825,44 @@ notifications:
   alerts:
     target_price_hit: Price {price} {currency} <= target {target} {currency}
     target_price_per_kg_hit: Price/kg {price} {currency} <= target {target} {currency}/kg
+tare:
+  empty_weight_label: Empty spool weight (g)
+  manufacturer_hint: Default tare weight for all products of this manufacturer. Used to turn scale readings into net filament weight.
+  product_hint: Overrides the manufacturer's empty spool weight for this product.
+  spool_hint: Overrides the product and manufacturer default for this spool. Leave empty to inherit.
+  validation_invalid: Empty spool weight must be a non-negative number.
+printers:
+  index:
+    title: Printers
+    subtitle: Map printer slots (AMS trays, external spool holders) to spools so print usage can be deducted automatically.
+    new_title: Add printer
+    model_label: Model
+    preset_label: Slot layout
+    create_button: Add printer
+    empty: No printers yet.
+    auto_deduct_on: Auto deduction on
+    auto_deduct_off: Auto deduction off
+    auto_deduct_label: Auto deduct
+    delete_confirm: Delete printer {name}?
+    slot_empty: "— empty —"
+    slot_delete: Remove slot
+    save_slots: Save assignments
+    no_slots: This printer has no slots yet.
+    slot_key_label: Slot key
+    slot_label_label: Label
+    add_slot: Add slot
+  presets:
+    bambu_h2d: Bambu Lab H2D (AMS + 2 external)
+    bambu_ams: Bambu Lab with 1 AMS
+    single: Single spool holder
+    none: No slots
+  flash:
+    name_required: Printer name is required (max. 100 characters).
+    duplicate: A printer named {name} already exists.
+    created: Printer {name} added.
+    saved: Printer saved.
+    deleted: Printer deleted.
+    slots_saved: Slot assignments saved.
+    spool_twice: A spool can only be assigned to one slot.
+    slot_key_invalid: "Slot key must be 1-32 characters: lowercase letters, digits, '-' or '_'."
+    slot_duplicate: Slot key {slot_key} already exists on this printer.

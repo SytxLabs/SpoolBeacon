@@ -10,6 +10,8 @@ class Manufacturer(Base):
     id = Column(Integer, primary_key=True)
     name = Column(String(128), unique=True, nullable=False, index=True)
     website = Column(String(256), nullable=True)
+    # Default empty-spool (tare) weight for all products of this manufacturer.
+    empty_spool_weight_g = Column(Float, nullable=True)
     notes = Column(Text, nullable=True)
 
     products = relationship("FilamentProduct", back_populates="manufacturer")
@@ -32,6 +34,8 @@ class FilamentProduct(Base):
     color_hex_2 = Column(String(7), nullable=True)
     diameter_mm = Column(Float, nullable=False, default=1.75)
     nominal_weight_g = Column(Integer, nullable=False, default=1000)
+    # Overrides the manufacturer's empty-spool weight for this product.
+    empty_spool_weight_g = Column(Float, nullable=True)
     notes = Column(Text, nullable=True)
 
     manufacturer = relationship("Manufacturer", back_populates="products")

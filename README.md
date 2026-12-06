@@ -6,7 +6,7 @@
 Track spools, purchases and shop prices — get notified when a filament hits your target price.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Docker build](https://github.com/Erik05Master/SpoolBeacon/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/Erik05Master/SpoolBeacon/actions/workflows/docker-publish.yml)
+[![Docker build](https://github.com/SytxLabs/SpoolBeacon/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/SytxLabs/SpoolBeacon/actions/workflows/docker-publish.yml)
 [![Docker Pulls](https://img.shields.io/docker/pulls/sytxlabs/spoolbeacon)](https://hub.docker.com/r/sytxlabs/spoolbeacon)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 
@@ -59,6 +59,9 @@ Track spools, purchases and shop prices — get notified when a filament hits yo
 | **Dashboard**        | Overview, low-stock list, material/color breakdown, active alerts, scheduler status.                                                                                          |
 | **User management**  | Admin / Member / Viewer roles — Viewer is fully read-only.                                                                                                                    |
 | **REST API**         | Full JSON API with bearer-token auth — read/write inventory, spools and print jobs. Interactive docs at `/api/docs` (Swagger UI).                                             |
+| **Scale support**    | Empty-spool (tare) weight per manufacturer, product or spool. Report gross weight from a scale and SpoolBeacon stores the net filament weight, with a configurable tolerance.  |
+| **Printers & slots** | Map AMS trays / external spool holders to spools. Print usage reported per slot is deducted automatically (proportionally for cancelled prints), switchable per printer.      |
+| **Home Assistant**   | HACS custom integration: spool weight/fill sensors, slot selects, auto-deduct switches, minimum-stock and scale-tolerance numbers, services. See [docs/home-assistant.md](docs/home-assistant.md). |
 
 ---
 
@@ -272,6 +275,17 @@ Authorization: Bearer <your-token>
 | GET    | `/api/v1/prints`             | Paginated print jobs (`?page=`, `?per_page=` max 100)                          |
 | POST   | `/api/v1/prints`             | Plan a new print job (status `planned`, no weight deducted yet)                |
 | PATCH  | `/api/v1/prints/{id}/status` | Move a job between `planned`/`printing`/`done`                                 |
+| GET    | `/api/v1/spools/by-code/{code}` | Look up a spool by its spool code                                           |
+| POST   | `/api/v1/spools/{id}/weigh`  | Gross scale reading `{"gross_g": 1234.5}` → net weight via empty spool weight |
+| POST   | `/api/v1/spools/{id}/consume` | Deduct grams `{"used_g": 12.3}`                                             |
+| POST   | `/api/v1/scale/readings`     | Store a gross reading when the scale does not know the spool                   |
+| POST   | `/api/v1/scale/assign`       | Apply the latest reading (max. 10 min old) to `{"spool_id": 3}`               |
+| GET    | `/api/v1/printers`           | Printers with slot → spool assignments                                         |
+| PATCH  | `/api/v1/printers/{id}`      | Toggle `{"auto_deduct": false}`                                               |
+| PUT    | `/api/v1/printers/{id}/slots/{slot_key}` | Load a spool into a slot `{"spool_id": 3}` (`null` clears it)    |
+| POST   | `/api/v1/printers/{id}/usage` | Report print usage per slot — deducted once per `external_id`                 |
+| GET/PATCH | `/api/v1/settings`        | `stock_min_weight_g`, `scale_tolerance_g`                                      |
+| GET    | `/api/v1/ha/state`           | Aggregated snapshot used by the Home Assistant integration                     |
 
 ### POST /api/v1/prints body
 
@@ -314,14 +328,28 @@ curl -X POST \
 
 Full schema and "Try it out" in Swagger UI: `http://your-host:8080/api/docs`
 
+> API keys have no scopes: every valid key can read and write everything, regardless of the role of the
+> user who created it. Create a dedicated key per integration and revoke it when it is no longer needed.
+
+---
+
+## 🏠 Home Assistant, Scale & Printers
+
+- **Printers** (`More → Printers`): create a printer with a slot layout preset (e.g. Bambu Lab H2D: `ams1-1` … `ams1-4`,
+  `ext-left`, `ext-right`) and assign spools to slots.
+- **Empty spool weight**: set it on the manufacturer (default), product or spool. Required for gross scale readings.
+- **Settings → Inventory → Stock & Scale**: minimum stock per spool and scale tolerance (also editable from Home Assistant).
+- **Home Assistant**: install `custom_components/spoolbeacon` via HACS (custom repository) — setup, entities,
+  services and example automations for Bambu Lab printers and ESPHome scales in [docs/home-assistant.md](docs/home-assistant.md).
+
 ---
 
 ## ⚠️ Known Limitations
 
 - **Amazon / eBay** not supported — Amazon requires an authenticated session or the Product Advertising API; eBay blocks scraping via Cloudflare
 - **Heavy WAFs** (Cloudflare Enterprise) block even cloudscraper — a proxy or official API is needed
-- **No printer / slicer integration** — no Klipper, OrcaSlicer or automatic print job import; print jobs can be
-  submitted via the REST API
+- **No direct printer connection** — SpoolBeacon does not talk to printers itself (no Bambu LAN MQTT, Klipper or
+  OrcaSlicer). Print usage is reported per slot via the REST API or the Home Assistant integration
 - **No mobile app** — web only, mobile-optimised responsive layout
 
 ---
@@ -362,11 +390,12 @@ The shop's HTML structure changed. Use the Test button on `/shop-rules` and upda
 
 ## 🐳 Docker Image
 
-Pre-built images are published to [Docker Hub](https://hub.docker.com/r/sytxlabs/spoolbeacon) on every push to `master` and on version tags:
+The official image is [`sytxlabs/spoolbeacon`](https://hub.docker.com/r/sytxlabs/spoolbeacon). It is built and published
+whenever a GitHub release is published:
 
 | Tag                              | Description                       |
 |----------------------------------|-----------------------------------|
-| `sytxlabs/spoolbeacon:latest`    | Latest stable build from `master` |
+| `sytxlabs/spoolbeacon:latest`    | Latest published release          |
 | `sytxlabs/spoolbeacon:<version>` | Pinned release (e.g. `1.0.0`)     |
 
 ```bash

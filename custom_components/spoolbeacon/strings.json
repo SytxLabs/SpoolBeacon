@@ -1,0 +1,126 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to SpoolBeacon",
+        "description": "Create an API key in SpoolBeacon under Admin → API Keys.",
+        "data": {
+          "url": "SpoolBeacon URL",
+          "api_key": "API key",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "Base URL of your SpoolBeacon instance, e.g. http://192.168.1.20:8080"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate SpoolBeacon",
+        "description": "The API key was rejected. Enter a new one.",
+        "data": {
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to SpoolBeacon. Check the URL.",
+      "invalid_auth": "The API key is invalid or was revoked."
+    },
+    "abort": {
+      "already_configured": "This SpoolBeacon instance is already configured.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "remaining": { "name": "Remaining" },
+      "fill_level": { "name": "Fill level" },
+      "spools_below_min": { "name": "Spools below minimum" },
+      "material_total": { "name": "Total {material}" }
+    },
+    "select": {
+      "slot": { "name": "{slot}" }
+    },
+    "switch": {
+      "auto_deduct": { "name": "Auto deduct usage" }
+    },
+    "number": {
+      "stock_min_weight": { "name": "Minimum stock per spool" },
+      "scale_tolerance": { "name": "Scale tolerance" }
+    }
+  },
+  "selector": {
+    "weight_mode": {
+      "options": {
+        "net": "Net (filament only)",
+        "gross": "Gross (spool on scale)"
+      }
+    },
+    "print_status": {
+      "options": {
+        "done": "Done",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      }
+    }
+  },
+  "services": {
+    "set_weight": {
+      "name": "Set weight",
+      "description": "Set a spool's weight. Gross readings are converted to net using the empty spool weight.",
+      "fields": {
+        "spool_id": { "name": "Spool ID", "description": "SpoolBeacon spool ID (see the spool_id attribute)." },
+        "weight_g": { "name": "Weight", "description": "Weight in grams." },
+        "mode": { "name": "Mode", "description": "Net = filament only, gross = spool including the empty spool." },
+        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+      }
+    },
+    "consume": {
+      "name": "Consume filament",
+      "description": "Deduct grams from a spool.",
+      "fields": {
+        "spool_id": { "name": "Spool ID", "description": "SpoolBeacon spool ID." },
+        "used_g": { "name": "Used", "description": "Grams to deduct." },
+        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+      }
+    },
+    "assign_spool": {
+      "name": "Assign spool to slot",
+      "description": "Load a spool into a printer slot. Leave the spool empty to clear the slot.",
+      "fields": {
+        "printer_id": { "name": "Printer ID", "description": "SpoolBeacon printer ID." },
+        "slot_key": { "name": "Slot key", "description": "Slot key, e.g. ams1-1 or ext-left." },
+        "spool_id": { "name": "Spool ID", "description": "Spool to load. Empty clears the slot." },
+        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+      }
+    },
+    "scale_reading": {
+      "name": "Record scale reading",
+      "description": "Store a gross weight from a scale that does not know which spool is on it.",
+      "fields": {
+        "gross_g": { "name": "Gross weight", "description": "Spool including the empty spool, in grams." },
+        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+      }
+    },
+    "assign_scale_reading": {
+      "name": "Assign last scale reading",
+      "description": "Apply the latest scale reading (max. 10 minutes old) to a spool.",
+      "fields": {
+        "spool_id": { "name": "Spool ID", "description": "Spool that was on the scale." },
+        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+      }
+    },
+    "report_print_usage": {
+      "name": "Report print usage",
+      "description": "Deduct the filament used by a print from the spools loaded in the given slots.",
+      "fields": {
+        "printer_id": { "name": "Printer ID", "description": "SpoolBeacon printer ID." },
+        "usage": { "name": "Usage", "description": "List of {slot_key, used_g} entries." },
+        "status": { "name": "Status", "description": "Failed or cancelled prints are deducted proportionally to the progress." },
+        "progress_pct": { "name": "Progress", "description": "Print progress in percent when it stopped." },
+        "external_id": { "name": "Job ID", "description": "Printer job ID; the same ID is never deducted twice." },
+        "print_name": { "name": "Print name", "description": "Name shown in the SpoolBeacon print board." },
+        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+      }
+    }
+  }
+}

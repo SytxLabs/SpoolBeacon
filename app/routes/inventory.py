@@ -23,6 +23,7 @@ from app.models.spool import Spool, SpoolStatus, StorageStatus
 from app.models.user import User, UserRole
 from app.price_check_service import check_price
 from app.settings_service import get_all as get_settings
+from app.spool_service import parse_optional_weight
 from app.code_template import generate_code, SPOOL_DEFAULT_TEMPLATE
 
 inventory_bp = Blueprint("inventory", __name__, url_prefix="/inventory")
@@ -826,6 +827,15 @@ async def spool_edit(product_id: int, spool_id: int):
                 product=product,
                 spool=spool,
             )
+        empty_weight, empty_weight_ok = parse_optional_weight(form.get("empty_weight_g"))
+        if not empty_weight_ok:
+            await flash(t("tare.validation_invalid"), "error")
+            return await render_template(
+                "inventory/spool_form.html",
+                product=product,
+                spool=spool,
+            )
+        spool.empty_weight_g = empty_weight
 
         spool.status = SpoolStatus(form.get("status", SpoolStatus.new.value))
         if remaining != spool.remaining_weight_g:
@@ -913,6 +923,8 @@ def _validate_filament_form(form) -> str | None:
         int(form.get("nominal_weight_g", "1000"))
     except ValueError:
         return t("inventory.validation.invalid_diameter_or_weight")
+    if not parse_optional_weight(form.get("empty_spool_weight_g"))[1]:
+        return t("tare.validation_invalid")
     return None
 
 
@@ -943,6 +955,7 @@ def _filament_fields(form) -> dict:
         "color_hex_2": form.get("color_hex_2", "").strip() or None if dual_color else None,
         "diameter_mm": float(form.get("diameter_mm", "1.75")),
         "nominal_weight_g": int(form.get("nominal_weight_g", "1000")),
+        "empty_spool_weight_g": parse_optional_weight(form.get("empty_spool_weight_g"))[0],
         "notes": form.get("notes", "").strip() or None,
     }
 
