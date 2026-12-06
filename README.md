@@ -336,7 +336,7 @@ Full schema and "Try it out" in Swagger UI: `http://your-host:8080/api/docs`
 ## 🏠 Home Assistant, Scale & Printers
 
 - **Printers** (`More → Printers`): create a printer with a slot layout preset (e.g. Bambu Lab H2D: `ams1-1` … `ams1-4`,
-  `ext-left`, `ext-right`) and assign spools to slots.
+  `ext-left`, `ext-right`; a 2-AMS variant adds `ams2-1` … `ams2-4`) and assign spools to slots.
 - **Empty spool weight**: set it on the manufacturer (default), product or spool. Required for gross scale readings.
 - **Settings → Inventory → Stock & Scale**: minimum stock per spool and scale tolerance (also editable from Home Assistant).
 - **Home Assistant**: install `custom_components/spoolbeacon` via HACS (custom repository) — setup, entities,

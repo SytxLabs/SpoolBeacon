@@ -49,7 +49,8 @@ the `spool_id` attribute of the remaining-weight sensor.
 ## Setup in SpoolBeacon
 
 1. **More → Printers**: add your printer and pick a slot layout. The *Bambu Lab H2D* preset creates `ams1-1` …
-   `ams1-4`, `ext-left` and `ext-right`. You can add more slots, e.g. `ams2-1`, for a second AMS.
+   `ams1-4`, `ext-left` and `ext-right`. *Bambu Lab H2D (2 AMS)* adds `ams2-1` … `ams2-4`. You can add more
+   slots by hand, e.g. for a third AMS.
 2. Set the **empty spool weight** on each manufacturer, as the default for all of its products. You can override
    it on a product or a single spool. Weigh one empty spool of each brand to get the value.
 3. **Settings → Inventory → Stock & Scale**: set the minimum stock and the scale tolerance, or change them later

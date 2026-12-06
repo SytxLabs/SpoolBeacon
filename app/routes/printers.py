@@ -25,6 +25,13 @@ SLOT_PRESETS = {
         ("ams1-3", "AMS 1 · Slot 3"), ("ams1-4", "AMS 1 · Slot 4"),
         ("ext-left", "External · Left nozzle"), ("ext-right", "External · Right nozzle"),
     ],
+    "bambu_h2d_2ams": [
+        ("ams1-1", "AMS 1 · Slot 1"), ("ams1-2", "AMS 1 · Slot 2"),
+        ("ams1-3", "AMS 1 · Slot 3"), ("ams1-4", "AMS 1 · Slot 4"),
+        ("ams2-1", "AMS 2 · Slot 1"), ("ams2-2", "AMS 2 · Slot 2"),
+        ("ams2-3", "AMS 2 · Slot 3"), ("ams2-4", "AMS 2 · Slot 4"),
+        ("ext-left", "External · Left nozzle"), ("ext-right", "External · Right nozzle"),
+    ],
     "bambu_ams": [
         ("ams1-1", "AMS 1 · Slot 1"), ("ams1-2", "AMS 1 · Slot 2"),
         ("ams1-3", "AMS 1 · Slot 3"), ("ams1-4", "AMS 1 · Slot 4"),

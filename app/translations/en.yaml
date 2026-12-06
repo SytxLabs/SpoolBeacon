@@ -853,6 +853,7 @@ printers:
     add_slot: Add slot
   presets:
     bambu_h2d: Bambu Lab H2D (AMS + 2 external)
+    bambu_h2d_2ams: Bambu Lab H2D (2 AMS + 2 external)
     bambu_ams: Bambu Lab with 1 AMS
     single: Single spool holder
     none: No slots
