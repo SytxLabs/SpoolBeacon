@@ -3,7 +3,7 @@
 All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
 (`sytxlabs/spoolbeacon:<version>`).
 
-## [1.6.0] - unreleased
+## [1.6.0] - 2026-12-06
 
 ### Added
 - **Home Assistant integration** (`custom_components/spoolbeacon`, installable via HACS as a custom repository):
