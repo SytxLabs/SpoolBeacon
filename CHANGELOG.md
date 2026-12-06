@@ -1,7 +1,18 @@
 # Changelog
 
 All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
-(`sytxlabs/spoolbeacon:<version>`).
+(`sytxlabs/spoolbeacon:v<version>`).
+
+## [1.7.0] - 2026-12-06
+
+### Added
+- Home Assistant integration icon and logo (`custom_components/spoolbeacon/brand/`, light and dark variants), shown
+  by Home Assistant 2026.x without a brands-repository entry.
+
+### Changed
+- Printer slot layouts are now generic instead of model-specific presets. Set the number of feeder units (AMS, MMU, …),
+  the slots per unit and 0–2 external holders. *Add slots* extends an existing printer, e.g. with a second AMS.
+  Existing slots are kept.
 
 ## [1.6.0] - 2026-12-06
 

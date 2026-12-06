@@ -3,6 +3,29 @@
 
 {% set input_cls = "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30" %}
 
+{% macro layout_fields(prefix, units_default=1, externals_default=1) %}
+<div>
+    <label for="{{ prefix }}-unit-name" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.layout.unit_name_label') }}</label>
+    <input type="text" id="{{ prefix }}-unit-name" name="unit_name" value="AMS" maxlength="20" placeholder="AMS, MMU, …" class="{{ input_cls }}">
+</div>
+<div>
+    <label for="{{ prefix }}-units" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.layout.units_label') }}</label>
+    <input type="number" id="{{ prefix }}-units" name="units" value="{{ units_default }}" min="0" max="{{ max_units }}" class="{{ input_cls }}">
+</div>
+<div>
+    <label for="{{ prefix }}-slots" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.layout.slots_per_unit_label') }}</label>
+    <input type="number" id="{{ prefix }}-slots" name="slots_per_unit" value="4" min="1" max="{{ max_slots_per_unit }}" class="{{ input_cls }}">
+</div>
+<div>
+    <label for="{{ prefix }}-externals" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.layout.externals_label') }}</label>
+    <select id="{{ prefix }}-externals" name="externals" class="{{ input_cls }}">
+        {% for n in [0, 1, 2] %}
+        <option value="{{ n }}" {% if n == externals_default %}selected{% endif %}>{{ t('printers.layout.externals_' ~ n) }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endmacro %}
+
 {% block content %}
 
 <div class="mb-7">
@@ -15,23 +38,24 @@
     <div class="pb-3 border-b border-gray-800 mb-4">
         <p class="text-sm font-medium text-gray-200">{{ t('printers.index.new_title') }}</p>
     </div>
-    <form method="POST" action="/printers/new" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+    <form method="POST" action="/printers/new" class="space-y-4">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <div>
-            <label for="printer-name" class="block text-xs text-gray-400 mb-1.5">{{ t('common.name') }} <span class="text-red-500">*</span></label>
-            <input type="text" id="printer-name" name="name" required maxlength="100" placeholder="e.g. H2D" class="{{ input_cls }}">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+                <label for="printer-name" class="block text-xs text-gray-400 mb-1.5">{{ t('common.name') }} <span class="text-red-500">*</span></label>
+                <input type="text" id="printer-name" name="name" required maxlength="100" placeholder="e.g. H2D" class="{{ input_cls }}">
+            </div>
+            <div>
+                <label for="printer-model" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.index.model_label') }} ({{ t('common.optional') }})</label>
+                <input type="text" id="printer-model" name="model" maxlength="100" placeholder="e.g. Bambu Lab H2D" class="{{ input_cls }}">
+            </div>
         </div>
         <div>
-            <label for="printer-model" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.index.model_label') }} ({{ t('common.optional') }})</label>
-            <input type="text" id="printer-model" name="model" maxlength="100" placeholder="e.g. Bambu Lab H2D" class="{{ input_cls }}">
-        </div>
-        <div>
-            <label for="printer-preset" class="block text-xs text-gray-400 mb-1.5">{{ t('printers.index.preset_label') }}</label>
-            <select id="printer-preset" name="preset" class="{{ input_cls }}">
-                {% for p in presets %}
-                <option value="{{ p }}">{{ t('printers.presets.' ~ p) }}</option>
-                {% endfor %}
-            </select>
+            <p class="text-xs text-gray-400 mb-1.5">{{ t('printers.layout.title') }}</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {{ layout_fields('new') }}
+            </div>
+            <p class="text-xs text-gray-600 mt-1.5">{{ t('printers.layout.hint') }}</p>
         </div>
         <button type="submit" class="btn-primary">{{ t('printers.index.create_button') }}</button>
     </form>
@@ -124,6 +148,17 @@
                 <input type="text" name="label" maxlength="100" placeholder="AMS 2 · Slot 1" class="{{ input_cls }}">
             </div>
             <button type="submit" class="btn-ghost">{{ t('printers.index.add_slot') }}</button>
+        </form>
+
+        {# Add a generated block of slots, e.g. a second AMS #}
+        <form method="POST" action="/printers/{{ printer.id }}/slots/generate" class="lg:col-span-2 space-y-2">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <p class="text-xs text-gray-400">{{ t('printers.layout.add_title') }}</p>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+                {{ layout_fields('gen-' ~ printer.id, units_default=2, externals_default=0) }}
+                <button type="submit" class="btn-ghost">{{ t('printers.layout.add_button') }}</button>
+            </div>
+            <p class="text-xs text-gray-600">{{ t('printers.layout.add_hint') }}</p>
         </form>
 
         {# Edit printer #}

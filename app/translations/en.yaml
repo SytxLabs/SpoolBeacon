@@ -837,7 +837,6 @@ printers:
     subtitle: Map printer slots (AMS trays, external spool holders) to spools so print usage can be deducted automatically.
     new_title: Add printer
     model_label: Model
-    preset_label: Slot layout
     create_button: Add printer
     empty: No printers yet.
     auto_deduct_on: Auto deduction on
@@ -851,13 +850,21 @@ printers:
     slot_key_label: Slot key
     slot_label_label: Label
     add_slot: Add slot
-  presets:
-    bambu_h2d: Bambu Lab H2D (AMS + 2 external)
-    bambu_h2d_2ams: Bambu Lab H2D (2 AMS + 2 external)
-    bambu_ams: Bambu Lab with 1 AMS
-    single: Single spool holder
-    none: No slots
+  layout:
+    title: Slot layout
+    hint: "Creates slots like ams1-1 … ams1-4 per unit, plus ext or ext-left / ext-right. Works for any printer: Bambu AMS, Prusa MMU, single spool holder. Slots can be added or removed later."
+    unit_name_label: Feeder unit name
+    units_label: Units
+    slots_per_unit_label: Slots per unit
+    externals_label: External holders
+    externals_0: None
+    externals_1: One (ext)
+    externals_2: Two (ext-left / ext-right)
+    add_title: Add slots
+    add_button: Add slots
+    add_hint: Existing slots are kept. To add a second AMS, enter 2 units — only AMS 2 is created.
   flash:
+    slots_added: "{count} slot(s) added."
     name_required: Printer name is required (max. 100 characters).
     duplicate: A printer named {name} already exists.
     created: Printer {name} added.

@@ -837,7 +837,6 @@ printers:
     subtitle: Ordne Drucker-Slots (AMS-Fächer, externe Spulenhalter) Spulen zu, damit Druckverbrauch automatisch abgebucht wird.
     new_title: Drucker hinzufügen
     model_label: Modell
-    preset_label: Slot-Layout
     create_button: Drucker hinzufügen
     empty: Noch keine Drucker.
     auto_deduct_on: Automatisch abbuchen an
@@ -851,13 +850,21 @@ printers:
     slot_key_label: Slot-Schlüssel
     slot_label_label: Bezeichnung
     add_slot: Slot hinzufügen
-  presets:
-    bambu_h2d: Bambu Lab H2D (AMS + 2 extern)
-    bambu_h2d_2ams: Bambu Lab H2D (2 AMS + 2 extern)
-    bambu_ams: Bambu Lab mit 1 AMS
-    single: Einzelner Spulenhalter
-    none: Keine Slots
+  layout:
+    title: Slot-Layout
+    hint: "Legt pro Einheit Slots wie ams1-1 … ams1-4 an, dazu ext bzw. ext-left / ext-right. Passt für jeden Drucker: Bambu AMS, Prusa MMU, einzelner Spulenhalter. Slots lassen sich später ergänzen oder entfernen."
+    unit_name_label: Name der Zuführeinheit
+    units_label: Einheiten
+    slots_per_unit_label: Slots pro Einheit
+    externals_label: Externe Halter
+    externals_0: Keine
+    externals_1: Einer (ext)
+    externals_2: Zwei (ext-left / ext-right)
+    add_title: Slots hinzufügen
+    add_button: Slots hinzufügen
+    add_hint: Vorhandene Slots bleiben. Für ein zweites AMS 2 Einheiten eintragen — angelegt wird nur AMS 2.
   flash:
+    slots_added: "{count} Slot(s) hinzugefügt."
     name_required: Druckername ist erforderlich (max. 100 Zeichen).
     duplicate: Ein Drucker namens {name} existiert bereits.
     created: Drucker {name} hinzugefügt.

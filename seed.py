@@ -380,9 +380,9 @@ async def seed_printers(session) -> int:
     """Demo H2D printer with AMS slots; assigns the first two active Bambu Lab spools."""
     if await session.scalar(select(Printer.id).where(Printer.name == "H2D")):
         return 0
-    from app.routes.printers import SLOT_PRESETS  # pylint: disable=import-outside-toplevel
+    from app.routes.printers import build_slot_layout  # pylint: disable=import-outside-toplevel
     printer = Printer(name="H2D", model="Bambu Lab H2D", auto_deduct=True)
-    for key, label in SLOT_PRESETS["bambu_h2d"]:
+    for key, label in build_slot_layout("AMS", units=1, slots_per_unit=4, externals=2):
         printer.slots.append(PrinterSlot(slot_key=key, label=label))
     session.add(printer)
 
