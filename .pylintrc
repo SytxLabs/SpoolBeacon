@@ -1,5 +1,7 @@
 [MAIN]
 jobs=1
+# selectolax.parser is a compiled extension; let pylint import it to see HTMLParser.
+extension-pkg-allow-list=selectolax
 
 [MESSAGES CONTROL]
 disable=

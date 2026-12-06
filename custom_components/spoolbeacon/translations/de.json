@@ -114,7 +114,7 @@
       "description": "Zieht den Filamentverbrauch eines Drucks von den Spulen in den angegebenen Slots ab.",
       "fields": {
         "printer_id": { "name": "Drucker-ID", "description": "SpoolBeacon-Drucker-ID." },
-        "usage": { "name": "Verbrauch", "description": "Liste von {slot_key, used_g}-Einträgen." },
+        "usage": { "name": "Verbrauch", "description": "Liste von Einträgen mit jeweils slot_key und used_g." },
         "status": { "name": "Status", "description": "Fehlgeschlagene oder abgebrochene Drucke werden anteilig nach Fortschritt abgebucht." },
         "progress_pct": { "name": "Fortschritt", "description": "Druckfortschritt in Prozent beim Stopp." },
         "external_id": { "name": "Job-ID", "description": "Job-ID des Druckers; dieselbe ID wird nie doppelt abgebucht." },

@@ -114,7 +114,7 @@
       "description": "Deduct the filament used by a print from the spools loaded in the given slots.",
       "fields": {
         "printer_id": { "name": "Printer ID", "description": "SpoolBeacon printer ID." },
-        "usage": { "name": "Usage", "description": "List of {slot_key, used_g} entries." },
+        "usage": { "name": "Usage", "description": "List of entries, each with slot_key and used_g." },
         "status": { "name": "Status", "description": "Failed or cancelled prints are deducted proportionally to the progress." },
         "progress_pct": { "name": "Progress", "description": "Print progress in percent when it stopped." },
         "external_id": { "name": "Job ID", "description": "Printer job ID; the same ID is never deducted twice." },
