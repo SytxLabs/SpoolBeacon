@@ -19,7 +19,10 @@ from app.print_job_service import (
     create_print_job, deduct_filament, restore_filament, find_insufficient_lines,
 )
 from app.settings_service import get_all as get_settings, set_many as set_settings
-from app.spool_service import apply_remaining, effective_empty_weight, net_from_gross
+from app.spool_service import (
+    apply_remaining, create_spool, effective_empty_weight, net_from_gross, unassign_spool_elsewhere,
+)
+from app.rfid_service import normalize_rfid, sync_bambu_slot
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -173,6 +176,7 @@ def _spool_dict(s: Spool) -> dict:
     d = {
         "id": s.id,
         "spool_code": s.spool_code,
+        "rfid_uid": s.rfid_uid,
         "product_id": s.filament_product_id,
         "status": s.status.value,
         "initial_weight_g": s.initial_weight_g,
@@ -256,6 +260,83 @@ async def get_spool_by_code(code: str):
     if not spool:
         return await _json_error(404, "Spool not found")
     return jsonify(_spool_dict(spool))
+
+
+@api_bp.get("/v1/spools/by-rfid/<uid>")
+@api_key_required
+async def get_spool_by_rfid(uid: str):
+    normalized = normalize_rfid(uid)
+    if normalized is None:
+        return await _json_error(404, "Spool not found")
+    async with get_db() as session:
+        spool = (await session.execute(
+            _spool_query().where(Spool.rfid_uid == normalized)
+        )).scalar_one_or_none()
+    if not spool:
+        return await _json_error(404, "Spool not found")
+    return jsonify(_spool_dict(spool))
+
+
+def _parse_optional_non_negative(data: dict, key: str) -> tuple[float | None, bool]:
+    if data.get(key) is None:
+        return None, True
+    value = _parse_non_negative(data, key)
+    return value, value is not None
+
+
+@api_bp.post("/v1/spools")
+@api_key_required
+async def create_spool_endpoint():
+    """Create a spool outside a purchase, e.g. a third-party spool weighed on the scale."""
+    data = await request.get_json(silent=True) or {}
+    try:
+        product_id = int(data["product_id"])
+    except (KeyError, TypeError, ValueError):
+        return await _json_error(400, "'product_id' (int) required")
+    values = {}
+    for key in ("initial_weight_g", "remaining_weight_g", "gross_g", "empty_weight_g"):
+        values[key], ok = _parse_optional_non_negative(data, key)
+        if not ok:
+            return await _json_error(400, f"'{key}' must be a non-negative number")
+    if values["remaining_weight_g"] is not None and values["gross_g"] is not None:
+        return await _json_error(400, "Pass either 'remaining_weight_g' or 'gross_g', not both")
+    rfid_uid = normalize_rfid(data.get("rfid_uid")) if data.get("rfid_uid") else None
+
+    async with get_db() as session:
+        product = (await session.execute(
+            select(FilamentProduct).options(selectinload(FilamentProduct.manufacturer))
+            .where(FilamentProduct.id == product_id)
+        )).scalar_one_or_none()
+        if not product:
+            return await _json_error(404, "Product not found")
+        if rfid_uid and await session.scalar(select(Spool.id).where(Spool.rfid_uid == rfid_uid)):
+            return await _json_error(409, f"A spool with RFID {rfid_uid} already exists")
+
+        initial = values["initial_weight_g"] or float(product.nominal_weight_g or 1000)
+        remaining = values["remaining_weight_g"]
+        if values["gross_g"] is not None:
+            tare = values["empty_weight_g"]
+            if tare is None:
+                tare = product.empty_spool_weight_g
+            if tare is None and product.manufacturer is not None:
+                tare = product.manufacturer.empty_spool_weight_g
+            if tare is None:
+                return await _json_error(422, "No empty spool weight known for 'gross_g'")
+            remaining = values["gross_g"] - tare
+            if remaining < 0:
+                return await _json_error(422, "'gross_g' is below the empty spool weight")
+        spool = await create_spool(
+            session, product.id, initial, initial if remaining is None else remaining,
+            "scale" if values["gross_g"] is not None else "api",
+            rfid_uid=rfid_uid,
+            empty_weight_g=values["empty_weight_g"],
+            storage_location=str(data.get("storage_location") or "").strip()[:128] or None,
+            notes=str(data.get("notes") or "").strip() or None,
+        )
+        spool = (await session.execute(
+            _spool_query().where(Spool.id == spool.id).execution_options(populate_existing=True)
+        )).scalar_one()
+        return jsonify(_spool_dict(spool)), 201
 
 
 @api_bp.post("/v1/spools/<int:spool_id>/weigh")
@@ -445,14 +526,35 @@ async def assign_slot(printer_id: int, slot_key: str):
         return jsonify(_printer_dict(printer))
 
 
-async def unassign_spool_elsewhere(session, spool_id: int, keep_slot_id: int | None) -> None:
-    """A physical spool can only sit in one slot; clear it from every other slot."""
-    others = (await session.execute(
-        select(PrinterSlot).where(PrinterSlot.spool_id == spool_id)
-    )).scalars().all()
-    for other in others:
-        if other.id != keep_slot_id:
-            other.spool_id = None
+@api_bp.post("/v1/printers/<int:printer_id>/slots/<slot_key>/bambu-sync")
+@api_key_required
+async def bambu_sync_slot(printer_id: int, slot_key: str):
+    """Sync the RFID spool a Bambu Lab AMS slot reports (tray_uuid, name, type, filament_id, color, ...)."""
+    data = await request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return await _json_error(400, "JSON body required")
+    async with get_db() as session:
+        slot = await session.scalar(
+            select(PrinterSlot).where(PrinterSlot.printer_id == printer_id, PrinterSlot.slot_key == slot_key)
+        )
+        if not slot:
+            return await _json_error(404, "Printer slot not found")
+        settings = await get_settings(session)
+        result = await sync_bambu_slot(
+            session, slot, data,
+            auto_create=settings.get("rfid.auto_create") == "1",
+            tolerance_g=_float_setting(settings, "scale.tolerance_g"),
+        )
+        if result.get("spool_id"):
+            spool = (await session.execute(
+                _spool_query().where(Spool.id == result["spool_id"]).execution_options(populate_existing=True)
+            )).scalar_one()
+            result["spool"] = _spool_dict(spool)
+        printer = (await session.execute(
+            _printer_query().where(Printer.id == printer_id).execution_options(populate_existing=True)
+        )).scalar_one()
+        result["printer"] = _printer_dict(printer)
+        return jsonify(result), 201 if result.get("created") else 200
 
 
 _USAGE_STATUSES = ("done", "failed", "cancelled")
@@ -564,10 +666,15 @@ _API_SETTINGS = {
     "stock_min_weight_g": "stock.min_weight_g",
     "scale_tolerance_g": "scale.tolerance_g",
 }
+_API_BOOL_SETTINGS = {
+    "rfid_auto_create": "rfid.auto_create",
+}
 
 
 def _settings_dict(settings: dict) -> dict:
-    return {name: _float_setting(settings, key) for name, key in _API_SETTINGS.items()}
+    result: dict = {name: _float_setting(settings, key) for name, key in _API_SETTINGS.items()}
+    result.update({name: settings.get(key) == "1" for name, key in _API_BOOL_SETTINGS.items()})
+    return result
 
 
 @api_bp.get("/v1/settings")
@@ -590,8 +697,14 @@ async def patch_api_settings():
         if value is None:
             return await _json_error(400, f"'{name}' must be a non-negative number")
         updates[key] = f"{value:g}"
+    for name, key in _API_BOOL_SETTINGS.items():
+        if name not in data:
+            continue
+        if not isinstance(data[name], bool):
+            return await _json_error(400, f"'{name}' must be a boolean")
+        updates[key] = "1" if data[name] else "0"
     if not updates:
-        return await _json_error(400, f"Body must include one of: {list(_API_SETTINGS)}")
+        return await _json_error(400, f"Body must include one of: {[*_API_SETTINGS, *_API_BOOL_SETTINGS]}")
     async with get_db() as session:
         await set_settings(session, updates)
         await session.flush()

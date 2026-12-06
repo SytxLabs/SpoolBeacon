@@ -143,12 +143,14 @@ settings:
   inventory:
     section_title: Inventory
     stock:
-      title: Stock & Scale
+      title: Stock, Scale & RFID
       subtitle: Used by the REST API and the Home Assistant integration.
       min_weight_label: Minimum stock per spool (g)
       min_weight_hint: Spools below this remaining weight count as low stock. 0 disables the warning.
       tolerance_label: Scale tolerance (g)
       tolerance_hint: Weighings that differ less than this from the stored weight are ignored.
+      rfid_auto_create_label: Create RFID spools automatically
+      rfid_auto_create_hint: When a printer slot reports an unknown RFID spool (e.g. Bambu Lab), create the product and spool and assign it to the slot. Known spools are always assigned.
     spool_code:
       title: Spool Code Template
       subtitle: Pattern used when generating spool codes. Changes apply to new spools only.
@@ -874,3 +876,9 @@ printers:
     spool_twice: A spool can only be assigned to one slot.
     slot_key_invalid: "Slot key must be 1-32 characters: lowercase letters, digits, '-' or '_'."
     slot_duplicate: Slot key {slot_key} already exists on this printer.
+rfid:
+  uid_label: RFID spool ID
+  uid_hint: Vendor RFID id, e.g. the Bambu Lab tray_uuid. Lets a printer slot recognise this spool automatically.
+  filament_code_label: Vendor filament code
+  filament_code_hint: Code reported by RFID tags, e.g. Bambu Lab GFA00 for PLA Basic. Used to match RFID spools to this product.
+  validation_duplicate: Another spool already uses RFID id {rfid}.

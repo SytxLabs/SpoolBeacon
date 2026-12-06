@@ -32,20 +32,39 @@
   },
   "entity": {
     "sensor": {
-      "remaining": { "name": "Restgewicht" },
-      "fill_level": { "name": "Füllstand" },
-      "spools_below_min": { "name": "Spulen unter Mindestbestand" },
-      "material_total": { "name": "Gesamt {material}" }
+      "remaining": {
+        "name": "Restgewicht"
+      },
+      "fill_level": {
+        "name": "Füllstand"
+      },
+      "spools_below_min": {
+        "name": "Spulen unter Mindestbestand"
+      },
+      "material_total": {
+        "name": "Gesamt {material}"
+      }
     },
     "select": {
-      "slot": { "name": "{slot}" }
+      "slot": {
+        "name": "{slot}"
+      }
     },
     "switch": {
-      "auto_deduct": { "name": "Verbrauch automatisch abbuchen" }
+      "auto_deduct": {
+        "name": "Verbrauch automatisch abbuchen"
+      },
+      "rfid_auto_create": {
+        "name": "RFID-Spulen automatisch anlegen"
+      }
     },
     "number": {
-      "stock_min_weight": { "name": "Mindestbestand pro Spule" },
-      "scale_tolerance": { "name": "Waagen-Toleranz" }
+      "stock_min_weight": {
+        "name": "Mindestbestand pro Spule"
+      },
+      "scale_tolerance": {
+        "name": "Waagen-Toleranz"
+      }
     }
   },
   "selector": {
@@ -68,58 +87,216 @@
       "name": "Gewicht setzen",
       "description": "Setzt das Gewicht einer Spule. Bruttowerte werden mit dem Leerspulengewicht in Netto umgerechnet.",
       "fields": {
-        "spool_id": { "name": "Spulen-ID", "description": "SpoolBeacon-Spulen-ID (siehe Attribut spool_id)." },
-        "weight_g": { "name": "Gewicht", "description": "Gewicht in Gramm." },
-        "mode": { "name": "Modus", "description": "Netto = nur Filament, Brutto = inklusive Leerspule." },
-        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+        "spool_id": {
+          "name": "Spulen-ID",
+          "description": "SpoolBeacon-Spulen-ID (siehe Attribut spool_id)."
+        },
+        "weight_g": {
+          "name": "Gewicht",
+          "description": "Gewicht in Gramm."
+        },
+        "mode": {
+          "name": "Modus",
+          "description": "Netto = nur Filament, Brutto = inklusive Leerspule."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
       }
     },
     "consume": {
       "name": "Filament abbuchen",
       "description": "Zieht Gramm von einer Spule ab.",
       "fields": {
-        "spool_id": { "name": "Spulen-ID", "description": "SpoolBeacon-Spulen-ID." },
-        "used_g": { "name": "Verbrauch", "description": "Abzuziehende Gramm." },
-        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+        "spool_id": {
+          "name": "Spulen-ID",
+          "description": "SpoolBeacon-Spulen-ID."
+        },
+        "used_g": {
+          "name": "Verbrauch",
+          "description": "Abzuziehende Gramm."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
       }
     },
     "assign_spool": {
       "name": "Spule einem Slot zuordnen",
       "description": "Legt eine Spule in einen Drucker-Slot. Ohne Spule wird der Slot geleert.",
       "fields": {
-        "printer_id": { "name": "Drucker-ID", "description": "SpoolBeacon-Drucker-ID." },
-        "slot_key": { "name": "Slot-Schlüssel", "description": "Slot-Schlüssel, z. B. ams1-1 oder ext-left." },
-        "spool_id": { "name": "Spulen-ID", "description": "Einzulegende Spule. Leer leert den Slot." },
-        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+        "printer_id": {
+          "name": "Drucker-ID",
+          "description": "SpoolBeacon-Drucker-ID."
+        },
+        "slot_key": {
+          "name": "Slot-Schlüssel",
+          "description": "Slot-Schlüssel, z. B. ams1-1 oder ext-left."
+        },
+        "spool_id": {
+          "name": "Spulen-ID",
+          "description": "Einzulegende Spule. Leer leert den Slot."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
       }
     },
     "scale_reading": {
       "name": "Waagenwert speichern",
       "description": "Speichert ein Bruttogewicht von einer Waage, die die Spule nicht kennt.",
       "fields": {
-        "gross_g": { "name": "Bruttogewicht", "description": "Spule inklusive Leerspule, in Gramm." },
-        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+        "gross_g": {
+          "name": "Bruttogewicht",
+          "description": "Spule inklusive Leerspule, in Gramm."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
       }
     },
     "assign_scale_reading": {
       "name": "Letzte Wiegung zuordnen",
       "description": "Ordnet den letzten Waagenwert (max. 10 Minuten alt) einer Spule zu.",
       "fields": {
-        "spool_id": { "name": "Spulen-ID", "description": "Spule, die auf der Waage lag." },
-        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+        "spool_id": {
+          "name": "Spulen-ID",
+          "description": "Spule, die auf der Waage lag."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
       }
     },
     "report_print_usage": {
       "name": "Druckverbrauch melden",
       "description": "Zieht den Filamentverbrauch eines Drucks von den Spulen in den angegebenen Slots ab.",
       "fields": {
-        "printer_id": { "name": "Drucker-ID", "description": "SpoolBeacon-Drucker-ID." },
-        "usage": { "name": "Verbrauch", "description": "Liste von Einträgen mit jeweils slot_key und used_g." },
-        "status": { "name": "Status", "description": "Fehlgeschlagene oder abgebrochene Drucke werden anteilig nach Fortschritt abgebucht." },
-        "progress_pct": { "name": "Fortschritt", "description": "Druckfortschritt in Prozent beim Stopp." },
-        "external_id": { "name": "Job-ID", "description": "Job-ID des Druckers; dieselbe ID wird nie doppelt abgebucht." },
-        "print_name": { "name": "Druckname", "description": "Name im SpoolBeacon-Druckboard." },
-        "config_entry_id": { "name": "SpoolBeacon-Instanz", "description": "Nur bei mehreren Instanzen nötig." }
+        "printer_id": {
+          "name": "Drucker-ID",
+          "description": "SpoolBeacon-Drucker-ID."
+        },
+        "usage": {
+          "name": "Verbrauch",
+          "description": "Liste von Einträgen mit jeweils slot_key und used_g."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Fehlgeschlagene oder abgebrochene Drucke werden anteilig nach Fortschritt abgebucht."
+        },
+        "progress_pct": {
+          "name": "Fortschritt",
+          "description": "Druckfortschritt in Prozent beim Stopp."
+        },
+        "external_id": {
+          "name": "Job-ID",
+          "description": "Job-ID des Druckers; dieselbe ID wird nie doppelt abgebucht."
+        },
+        "print_name": {
+          "name": "Druckname",
+          "description": "Name im SpoolBeacon-Druckboard."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
+      }
+    },
+    "sync_bambu_slot": {
+      "name": "Bambu-Lab-AMS-Slot synchronisieren",
+      "description": "Ordnet die RFID-Spule zu, die ein Bambu-Lab-AMS-Slot meldet. Unbekannte Spulen werden angelegt, wenn das automatische Anlegen an ist; Spulen ohne RFID werden ignoriert.",
+      "fields": {
+        "printer_id": {
+          "name": "Drucker-ID",
+          "description": "SpoolBeacon-Drucker-ID."
+        },
+        "slot_key": {
+          "name": "Slot-Schlüssel",
+          "description": "Slot-Schlüssel, z. B. ams1-4 oder ext-left."
+        },
+        "tray_uuid": {
+          "name": "Tray-UUID",
+          "description": "Attribut tray_uuid des AMS-Slot-Sensors. Leer oder Nullen bedeutet kein RFID."
+        },
+        "name": {
+          "name": "Filamentname",
+          "description": "Attribut name, z. B. Bambu PLA Basic."
+        },
+        "type": {
+          "name": "Material",
+          "description": "Attribut type, z. B. PLA."
+        },
+        "filament_id": {
+          "name": "Filament-Code",
+          "description": "Attribut filament_id, z. B. GFA00."
+        },
+        "color": {
+          "name": "Farbe",
+          "description": "Attribut color (RGBA-Hex)."
+        },
+        "tray_weight": {
+          "name": "Spulengewicht",
+          "description": "Attribut tray_weight (Nenngewicht in Gramm)."
+        },
+        "remain": {
+          "name": "Rest",
+          "description": "Attribut remain in Prozent (-1 = unbekannt)."
+        },
+        "filament_diameter": {
+          "name": "Durchmesser",
+          "description": "Attribut filament_diameter."
+        },
+        "tag_uid": {
+          "name": "Tag-UID",
+          "description": "Attribut tag_uid (nur zur Info)."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
+      }
+    },
+    "create_spool": {
+      "name": "Spule anlegen",
+      "description": "Legt eine Spule zu einem vorhandenen Produkt an, z. B. eine Fremdspule von der Waage.",
+      "fields": {
+        "product_id": {
+          "name": "Produkt-ID",
+          "description": "SpoolBeacon-Produkt-ID."
+        },
+        "initial_weight_g": {
+          "name": "Anfangsgewicht",
+          "description": "Netto-Filamentgewicht voll. Standard: Nenngewicht des Produkts."
+        },
+        "remaining_weight_g": {
+          "name": "Restgewicht",
+          "description": "Netto-Restgewicht. Standard: Anfangsgewicht."
+        },
+        "gross_g": {
+          "name": "Bruttogewicht",
+          "description": "Waagenwert inklusive Leerspule (statt Restgewicht)."
+        },
+        "empty_weight_g": {
+          "name": "Leerspulengewicht",
+          "description": "Tara dieser Spule. Standard: Wert von Produkt bzw. Hersteller."
+        },
+        "rfid_uid": {
+          "name": "RFID-Spulen-ID",
+          "description": "Optionale RFID-Kennung des Herstellers."
+        },
+        "storage_location": {
+          "name": "Lagerort",
+          "description": "Optionaler Lagerort."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
       }
     }
   }

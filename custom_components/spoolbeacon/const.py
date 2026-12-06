@@ -21,6 +21,13 @@ ATTR_PRINT_NAME = "print_name"
 ATTR_STATUS = "status"
 ATTR_PROGRESS_PCT = "progress_pct"
 ATTR_USAGE = "usage"
+ATTR_TRAY_UUID = "tray_uuid"
+ATTR_PRODUCT_ID = "product_id"
+
+# Bambu Lab AMS tray attributes forwarded by sync_bambu_slot.
+BAMBU_TRAY_FIELDS = (
+    "tray_uuid", "tag_uid", "name", "type", "filament_id", "color", "tray_weight", "remain", "filament_diameter",
+)
 
 SERVICE_SET_WEIGHT = "set_weight"
 SERVICE_CONSUME = "consume"
@@ -28,3 +35,5 @@ SERVICE_ASSIGN_SPOOL = "assign_spool"
 SERVICE_REPORT_PRINT_USAGE = "report_print_usage"
 SERVICE_SCALE_READING = "scale_reading"
 SERVICE_ASSIGN_SCALE_READING = "assign_scale_reading"
+SERVICE_SYNC_BAMBU_SLOT = "sync_bambu_slot"
+SERVICE_CREATE_SPOOL = "create_spool"

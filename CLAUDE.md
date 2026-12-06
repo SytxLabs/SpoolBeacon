@@ -86,6 +86,8 @@ AppSetting (key/value table for all runtime config: scheduler, notifications, en
 
 **Home Assistant:** HACS integration lives in `custom_components/spoolbeacon` (polls `GET /api/v1/ha/state`). Print usage arrives via `POST /api/v1/printers/{id}/usage` (slot_key → spool, idempotent per `external_id`, respects `Printer.auto_deduct`). Docs: `docs/home-assistant.md`. Keep `openapi.yaml`, README API table and the integration in sync when changing these endpoints.
 
+**RFID:** `Spool.rfid_uid` (unique, normalised upper-case; empty/all-zero = no RFID) and `FilamentProduct.filament_code`. Bambu Lab AMS slot data is handled in `app/rfid_service.py` (`sync_bambu_slot`), exposed via `POST /api/v1/printers/{id}/slots/{slot_key}/bambu-sync`; creation of unknown spools is gated by the `rfid.auto_create` setting. Spools created outside purchases use `create_spool()` in `app/spool_service.py`.
+
 **Notification settings:** Stored in `AppSetting` key/value rows. Access via `app/settings_service.py` (`get_all` / `set_many`). Send via `app/notification_service.py`. Keys: `discord.enabled`, `discord.webhook_url`, `smtp.*`.
 
 ## Key conventions

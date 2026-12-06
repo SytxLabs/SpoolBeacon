@@ -141,3 +141,116 @@ report_print_usage:
       selector:
         config_entry:
           integration: spoolbeacon
+
+sync_bambu_slot:
+  fields:
+    printer_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    slot_key:
+      required: true
+      example: ams1-4
+      selector:
+        text:
+    tray_uuid:
+      required: true
+      example: 3280AAB837AE4A7EA495BD8B74A05C0A
+      selector:
+        text:
+    name:
+      example: Bambu PLA Basic
+      selector:
+        text:
+    type:
+      example: PLA
+      selector:
+        text:
+    filament_id:
+      example: GFA00
+      selector:
+        text:
+    color:
+      example: "#000000FF"
+      selector:
+        text:
+    tray_weight:
+      selector:
+        number:
+          min: 0
+          max: 10000
+          unit_of_measurement: g
+          mode: box
+    remain:
+      selector:
+        number:
+          min: -1
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    filament_diameter:
+      selector:
+        number:
+          min: 1
+          max: 3
+          step: 0.01
+          unit_of_measurement: mm
+          mode: box
+    tag_uid:
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: spoolbeacon
+
+create_spool:
+  fields:
+    product_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    initial_weight_g:
+      selector:
+        number:
+          min: 0
+          max: 20000
+          unit_of_measurement: g
+          mode: box
+    remaining_weight_g:
+      selector:
+        number:
+          min: 0
+          max: 20000
+          unit_of_measurement: g
+          mode: box
+    gross_g:
+      selector:
+        number:
+          min: 0
+          max: 20000
+          step: 0.1
+          unit_of_measurement: g
+          mode: box
+    empty_weight_g:
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: 0.1
+          unit_of_measurement: g
+          mode: box
+    rfid_uid:
+      selector:
+        text:
+    storage_location:
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: spoolbeacon

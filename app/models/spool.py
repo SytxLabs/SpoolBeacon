@@ -30,6 +30,8 @@ class Spool(Base):
     filament_product_id = Column(Integer, ForeignKey("filament_products.id"), nullable=False)
     purchase_line_id = Column(Integer, ForeignKey("purchase_lines.id"), nullable=True)
     spool_code = Column(String(64), unique=True, nullable=False, index=True)
+    # Vendor RFID spool identifier, e.g. Bambu Lab tray_uuid (same on both tags of a spool).
+    rfid_uid = Column(String(64), unique=True, nullable=True, index=True)
     status = Column(SAEnum(SpoolStatus), nullable=False, default=SpoolStatus.new)
     initial_weight_g = Column(Float, nullable=False)
     remaining_weight_g = Column(Float, nullable=False)

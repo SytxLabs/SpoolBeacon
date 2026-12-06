@@ -32,20 +32,39 @@
   },
   "entity": {
     "sensor": {
-      "remaining": { "name": "Remaining" },
-      "fill_level": { "name": "Fill level" },
-      "spools_below_min": { "name": "Spools below minimum" },
-      "material_total": { "name": "Total {material}" }
+      "remaining": {
+        "name": "Remaining"
+      },
+      "fill_level": {
+        "name": "Fill level"
+      },
+      "spools_below_min": {
+        "name": "Spools below minimum"
+      },
+      "material_total": {
+        "name": "Total {material}"
+      }
     },
     "select": {
-      "slot": { "name": "{slot}" }
+      "slot": {
+        "name": "{slot}"
+      }
     },
     "switch": {
-      "auto_deduct": { "name": "Auto deduct usage" }
+      "auto_deduct": {
+        "name": "Auto deduct usage"
+      },
+      "rfid_auto_create": {
+        "name": "Auto-create RFID spools"
+      }
     },
     "number": {
-      "stock_min_weight": { "name": "Minimum stock per spool" },
-      "scale_tolerance": { "name": "Scale tolerance" }
+      "stock_min_weight": {
+        "name": "Minimum stock per spool"
+      },
+      "scale_tolerance": {
+        "name": "Scale tolerance"
+      }
     }
   },
   "selector": {
@@ -68,58 +87,216 @@
       "name": "Set weight",
       "description": "Set a spool's weight. Gross readings are converted to net using the empty spool weight.",
       "fields": {
-        "spool_id": { "name": "Spool ID", "description": "SpoolBeacon spool ID (see the spool_id attribute)." },
-        "weight_g": { "name": "Weight", "description": "Weight in grams." },
-        "mode": { "name": "Mode", "description": "Net = filament only, gross = spool including the empty spool." },
-        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+        "spool_id": {
+          "name": "Spool ID",
+          "description": "SpoolBeacon spool ID (see the spool_id attribute)."
+        },
+        "weight_g": {
+          "name": "Weight",
+          "description": "Weight in grams."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Net = filament only, gross = spool including the empty spool."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
       }
     },
     "consume": {
       "name": "Consume filament",
       "description": "Deduct grams from a spool.",
       "fields": {
-        "spool_id": { "name": "Spool ID", "description": "SpoolBeacon spool ID." },
-        "used_g": { "name": "Used", "description": "Grams to deduct." },
-        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+        "spool_id": {
+          "name": "Spool ID",
+          "description": "SpoolBeacon spool ID."
+        },
+        "used_g": {
+          "name": "Used",
+          "description": "Grams to deduct."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
       }
     },
     "assign_spool": {
       "name": "Assign spool to slot",
       "description": "Load a spool into a printer slot. Leave the spool empty to clear the slot.",
       "fields": {
-        "printer_id": { "name": "Printer ID", "description": "SpoolBeacon printer ID." },
-        "slot_key": { "name": "Slot key", "description": "Slot key, e.g. ams1-1 or ext-left." },
-        "spool_id": { "name": "Spool ID", "description": "Spool to load. Empty clears the slot." },
-        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+        "printer_id": {
+          "name": "Printer ID",
+          "description": "SpoolBeacon printer ID."
+        },
+        "slot_key": {
+          "name": "Slot key",
+          "description": "Slot key, e.g. ams1-1 or ext-left."
+        },
+        "spool_id": {
+          "name": "Spool ID",
+          "description": "Spool to load. Empty clears the slot."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
       }
     },
     "scale_reading": {
       "name": "Record scale reading",
       "description": "Store a gross weight from a scale that does not know which spool is on it.",
       "fields": {
-        "gross_g": { "name": "Gross weight", "description": "Spool including the empty spool, in grams." },
-        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+        "gross_g": {
+          "name": "Gross weight",
+          "description": "Spool including the empty spool, in grams."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
       }
     },
     "assign_scale_reading": {
       "name": "Assign last scale reading",
       "description": "Apply the latest scale reading (max. 10 minutes old) to a spool.",
       "fields": {
-        "spool_id": { "name": "Spool ID", "description": "Spool that was on the scale." },
-        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+        "spool_id": {
+          "name": "Spool ID",
+          "description": "Spool that was on the scale."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
       }
     },
     "report_print_usage": {
       "name": "Report print usage",
       "description": "Deduct the filament used by a print from the spools loaded in the given slots.",
       "fields": {
-        "printer_id": { "name": "Printer ID", "description": "SpoolBeacon printer ID." },
-        "usage": { "name": "Usage", "description": "List of entries, each with slot_key and used_g." },
-        "status": { "name": "Status", "description": "Failed or cancelled prints are deducted proportionally to the progress." },
-        "progress_pct": { "name": "Progress", "description": "Print progress in percent when it stopped." },
-        "external_id": { "name": "Job ID", "description": "Printer job ID; the same ID is never deducted twice." },
-        "print_name": { "name": "Print name", "description": "Name shown in the SpoolBeacon print board." },
-        "config_entry_id": { "name": "SpoolBeacon instance", "description": "Only needed with several instances." }
+        "printer_id": {
+          "name": "Printer ID",
+          "description": "SpoolBeacon printer ID."
+        },
+        "usage": {
+          "name": "Usage",
+          "description": "List of entries, each with slot_key and used_g."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Failed or cancelled prints are deducted proportionally to the progress."
+        },
+        "progress_pct": {
+          "name": "Progress",
+          "description": "Print progress in percent when it stopped."
+        },
+        "external_id": {
+          "name": "Job ID",
+          "description": "Printer job ID; the same ID is never deducted twice."
+        },
+        "print_name": {
+          "name": "Print name",
+          "description": "Name shown in the SpoolBeacon print board."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
+      }
+    },
+    "sync_bambu_slot": {
+      "name": "Sync Bambu Lab AMS slot",
+      "description": "Assign the RFID spool reported by a Bambu Lab AMS slot. Unknown spools are created when auto-create is on; spools without RFID are ignored.",
+      "fields": {
+        "printer_id": {
+          "name": "Printer ID",
+          "description": "SpoolBeacon printer ID."
+        },
+        "slot_key": {
+          "name": "Slot key",
+          "description": "Slot key, e.g. ams1-4 or ext-left."
+        },
+        "tray_uuid": {
+          "name": "Tray UUID",
+          "description": "tray_uuid attribute of the AMS slot sensor. Empty or zeros means no RFID."
+        },
+        "name": {
+          "name": "Filament name",
+          "description": "name attribute, e.g. Bambu PLA Basic."
+        },
+        "type": {
+          "name": "Material",
+          "description": "type attribute, e.g. PLA."
+        },
+        "filament_id": {
+          "name": "Filament code",
+          "description": "filament_id attribute, e.g. GFA00."
+        },
+        "color": {
+          "name": "Color",
+          "description": "color attribute (RGBA hex)."
+        },
+        "tray_weight": {
+          "name": "Spool weight",
+          "description": "tray_weight attribute (nominal grams)."
+        },
+        "remain": {
+          "name": "Remaining",
+          "description": "remain attribute in percent (-1 = unknown)."
+        },
+        "filament_diameter": {
+          "name": "Diameter",
+          "description": "filament_diameter attribute."
+        },
+        "tag_uid": {
+          "name": "Tag UID",
+          "description": "tag_uid attribute (informational)."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
+      }
+    },
+    "create_spool": {
+      "name": "Create spool",
+      "description": "Create a spool for an existing product, e.g. a third-party spool weighed on the scale.",
+      "fields": {
+        "product_id": {
+          "name": "Product ID",
+          "description": "SpoolBeacon product ID."
+        },
+        "initial_weight_g": {
+          "name": "Initial weight",
+          "description": "Net filament weight when full. Defaults to the nominal weight of the product."
+        },
+        "remaining_weight_g": {
+          "name": "Remaining weight",
+          "description": "Net remaining weight. Defaults to the initial weight."
+        },
+        "gross_g": {
+          "name": "Gross weight",
+          "description": "Scale reading including the empty spool (instead of remaining weight)."
+        },
+        "empty_weight_g": {
+          "name": "Empty spool weight",
+          "description": "Tare for this spool. Defaults to the product or manufacturer value."
+        },
+        "rfid_uid": {
+          "name": "RFID spool ID",
+          "description": "Optional vendor RFID id."
+        },
+        "storage_location": {
+          "name": "Storage location",
+          "description": "Optional storage location."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
       }
     }
   }

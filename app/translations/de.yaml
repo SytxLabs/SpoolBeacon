@@ -143,12 +143,14 @@ settings:
   inventory:
     section_title: Inventar
     stock:
-      title: Bestand & Waage
+      title: Bestand, Waage & RFID
       subtitle: Wird von der REST-API und der Home-Assistant-Integration genutzt.
       min_weight_label: Mindestbestand pro Spule (g)
       min_weight_hint: Spulen unter diesem Restgewicht gelten als knapp. 0 deaktiviert die Warnung.
       tolerance_label: Waagen-Toleranz (g)
       tolerance_hint: Wiegungen, die weniger als diesen Wert vom gespeicherten Gewicht abweichen, werden ignoriert.
+      rfid_auto_create_label: RFID-Spulen automatisch anlegen
+      rfid_auto_create_hint: Meldet ein Drucker-Slot eine unbekannte RFID-Spule (z. B. Bambu Lab), werden Produkt und Spule angelegt und dem Slot zugeordnet. Bekannte Spulen werden immer zugeordnet.
     spool_code:
       title: Spulen-Code-Vorlage
       subtitle: Muster zur Generierung von Spulen-Codes. Änderungen gelten nur für neue Spulen.
@@ -874,3 +876,9 @@ printers:
     spool_twice: Eine Spule kann nur einem Slot zugeordnet werden.
     slot_key_invalid: "Slot-Schlüssel: 1-32 Zeichen, Kleinbuchstaben, Ziffern, '-' oder '_'."
     slot_duplicate: Slot-Schlüssel {slot_key} existiert bei diesem Drucker bereits.
+rfid:
+  uid_label: RFID-Spulen-ID
+  uid_hint: RFID-Kennung des Herstellers, z. B. die tray_uuid von Bambu Lab. Damit erkennt ein Drucker-Slot die Spule automatisch.
+  filament_code_label: Filament-Code des Herstellers
+  filament_code_hint: Code aus dem RFID-Tag, z. B. GFA00 für Bambu Lab PLA Basic. Dient zur Zuordnung von RFID-Spulen zu diesem Produkt.
+  validation_duplicate: Eine andere Spule nutzt bereits die RFID-ID {rfid}.

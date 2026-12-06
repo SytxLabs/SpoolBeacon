@@ -23,6 +23,7 @@ from app.models.spool import Spool, SpoolStatus, StorageStatus
 from app.models.user import User, UserRole
 from app.price_check_service import check_price
 from app.settings_service import get_all as get_settings
+from app.rfid_service import normalize_rfid
 from app.spool_service import parse_optional_weight
 from app.code_template import generate_code, SPOOL_DEFAULT_TEMPLATE
 
@@ -835,7 +836,18 @@ async def spool_edit(product_id: int, spool_id: int):
                 product=product,
                 spool=spool,
             )
+        rfid_uid = normalize_rfid(form.get("rfid_uid"))
+        if rfid_uid and await session.scalar(
+            select(Spool.id).where(Spool.rfid_uid == rfid_uid, Spool.id != spool.id)
+        ):
+            await flash(t("rfid.validation_duplicate", rfid=rfid_uid), "error")
+            return await render_template(
+                "inventory/spool_form.html",
+                product=product,
+                spool=spool,
+            )
         spool.empty_weight_g = empty_weight
+        spool.rfid_uid = rfid_uid
 
         spool.status = SpoolStatus(form.get("status", SpoolStatus.new.value))
         if remaining != spool.remaining_weight_g:
@@ -956,6 +968,7 @@ def _filament_fields(form) -> dict:
         "diameter_mm": float(form.get("diameter_mm", "1.75")),
         "nominal_weight_g": int(form.get("nominal_weight_g", "1000")),
         "empty_spool_weight_g": parse_optional_weight(form.get("empty_spool_weight_g"))[0],
+        "filament_code": form.get("filament_code", "").strip()[:32] or None,
         "notes": form.get("notes", "").strip() or None,
     }
 

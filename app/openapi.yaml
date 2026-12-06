@@ -2,7 +2,7 @@ openapi: "3.1.0"
 
 info:
   title: SpoolBeacon API
-  version: "1.1.0"
+  version: "1.2.0"
   description: >
     REST API for SpoolBeacon filament inventory.
     Authenticate via **API Keys** (`/api-keys` page, admin only).
@@ -85,6 +85,9 @@ components:
           type: integer
         spool_code:
           type: string
+        rfid_uid:
+          type: ["string", "null"]
+          description: Vendor RFID spool id, e.g. Bambu Lab tray_uuid
         product_id:
           type: integer
         status:
@@ -230,6 +233,67 @@ components:
           type: number
           minimum: 0
           description: Weighings closer than this to the stored weight are ignored
+        rfid_auto_create:
+          type: boolean
+          description: Create unknown RFID spools when a printer slot reports them
+
+    SpoolCreate:
+      type: object
+      required: [product_id]
+      properties:
+        product_id:
+          type: integer
+        initial_weight_g:
+          type: number
+          minimum: 0
+          description: Net weight when full. Defaults to the product's nominal weight.
+        remaining_weight_g:
+          type: number
+          minimum: 0
+          description: Net remaining weight. Defaults to initial_weight_g. Mutually exclusive with gross_g.
+        gross_g:
+          type: number
+          minimum: 0
+          description: Scale reading including the empty spool; converted with the effective empty spool weight.
+        empty_weight_g:
+          type: number
+          minimum: 0
+        rfid_uid:
+          type: string
+        storage_location:
+          type: string
+        notes:
+          type: string
+
+    BambuTray:
+      type: object
+      description: Attributes of a Bambu Lab AMS slot as reported by the printer / Home Assistant.
+      properties:
+        tray_uuid:
+          type: string
+          description: RFID spool id. Empty or all zeros = spool without RFID (ignored).
+        tag_uid:
+          type: string
+        name:
+          type: string
+          example: Bambu PLA Basic
+        type:
+          type: string
+          example: PLA
+        filament_id:
+          type: string
+          example: GFA00
+        color:
+          type: string
+          example: "#000000FF"
+        tray_weight:
+          type: number
+          example: 1000
+        remain:
+          type: number
+          description: Percent; -1 = unknown
+        filament_diameter:
+          type: number
 
     PrintJobLine:
       type: object
@@ -435,6 +499,40 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+    post:
+      operationId: createSpool
+      summary: Create a spool for an existing product (outside a purchase)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpoolCreate"
+            example:
+              product_id: 3
+              gross_g: 1180
+              storage_location: Drybox 1
+      responses:
+        "201":
+          description: Spool created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Spool"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: RFID id already used by another spool
+        "422":
+          description: gross_g given but no empty spool weight known, or below it
 
   /spools/{id}:
     get:
@@ -496,6 +594,28 @@ paths:
       summary: Look up a spool by its spool code (e.g. from a scanned label)
       parameters:
         - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Spool"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /spools/by-rfid/{uid}:
+    get:
+      operationId: getSpoolByRfid
+      summary: Look up a spool by its RFID id (case-insensitive)
+      parameters:
+        - name: uid
           in: path
           required: true
           schema:
@@ -777,6 +897,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /printers/{id}/slots/{slot_key}/bambu-sync:
+    post:
+      operationId: bambuSyncSlot
+      summary: Sync the RFID spool a Bambu Lab AMS slot reports
+      description: >
+        Known tray_uuid: the spool is assigned to the slot; its stored weight is kept and
+        `remaining_hint` is returned when the printer estimate differs by more than the scale tolerance.
+        Unknown tray_uuid: product (manufacturer "Bambu Lab", matched by filament_id + color) and spool
+        are created and assigned when `rfid_auto_create` is on, otherwise `not_found`.
+        No RFID (empty / zero tray_uuid): `ignored`, slot unchanged.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: slot_key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BambuTray"
+      responses:
+        "200":
+          description: "action: assigned, ignored or not_found"
+        "201":
+          description: "action: created (spool_id, spool, product_created)"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":

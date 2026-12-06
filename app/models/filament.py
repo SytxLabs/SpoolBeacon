@@ -34,6 +34,8 @@ class FilamentProduct(Base):
     color_hex_2 = Column(String(7), nullable=True)
     diameter_mm = Column(Float, nullable=False, default=1.75)
     nominal_weight_g = Column(Integer, nullable=False, default=1000)
+    # Vendor filament code reported by RFID tags, e.g. Bambu Lab "GFA00" (PLA Basic).
+    filament_code = Column(String(32), nullable=True, index=True)
     # Overrides the manufacturer's empty-spool weight for this product.
     empty_spool_weight_g = Column(Float, nullable=True)
     notes = Column(Text, nullable=True)

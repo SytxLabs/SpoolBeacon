@@ -28,6 +28,7 @@ async def async_setup_entry(
         if new:
             async_add_entities(new)
 
+    async_add_entities([RfidAutoCreateSwitch(coordinator)])
     _add_new()
     entry.async_on_unload(coordinator.async_add_listener(_add_new))
 
@@ -57,6 +58,35 @@ class AutoDeductSwitch(SpoolBeaconEntity, SwitchEntity):
         except SpoolBeaconError as err:
             raise HomeAssistantError(str(err)) from err
         self.coordinator.apply_printer(printer)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(False)
+
+
+class RfidAutoCreateSwitch(SpoolBeaconEntity, SwitchEntity):
+    """Create unknown RFID spools (e.g. Bambu Lab) automatically when a slot reports them."""
+
+    _attr_translation_key = "rfid_auto_create"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: SpoolBeaconCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self._entry_id}_rfid_auto_create"
+        self._attr_device_info = self.hub_device()
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.coordinator.data.settings.get("rfid_auto_create")
+
+    async def _set(self, enabled: bool) -> None:
+        try:
+            settings = await self.coordinator.api.update_settings(rfid_auto_create=enabled)
+        except SpoolBeaconError as err:
+            raise HomeAssistantError(str(err)) from err
+        self.coordinator.apply_settings(settings)
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self._set(True)

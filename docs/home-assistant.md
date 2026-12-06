@@ -26,6 +26,7 @@ SpoolBeacon ships a custom integration in `custom_components/spoolbeacon`. It po
 | `<printer> Auto deduct usage` | switch (config) | When off, usage reports for this printer are ignored |
 | `SpoolBeacon Minimum stock per spool` | number (config, g) | `0` disables the low-stock count |
 | `SpoolBeacon Scale tolerance` | number (config, g) | Gross readings closer than this to the stored weight are ignored |
+| `SpoolBeacon Auto-create RFID spools` | switch (config) | Create unknown RFID spools reported by `sync_bambu_slot`. Off by default |
 
 Spools that are archived or deleted in SpoolBeacon become `unavailable`. You can remove their devices manually.
 
@@ -38,6 +39,8 @@ Spools that are archived or deleted in SpoolBeacon become `unavailable`. You can
 | `spoolbeacon.assign_spool` | `printer_id`, `slot_key`, `spool_id` (omit to clear the slot) |
 | `spoolbeacon.scale_reading` | `gross_g`: stores a reading without a spool |
 | `spoolbeacon.assign_scale_reading` | `spool_id`: applies the latest reading (max. 10 minutes old) |
+| `spoolbeacon.sync_bambu_slot` | `printer_id`, `slot_key`, `tray_uuid`, `name`, `type`, `filament_id`, `color`, `tray_weight`, `remain`, `filament_diameter` |
+| `spoolbeacon.create_spool` | `product_id`, optional `initial_weight_g`, `remaining_weight_g` or `gross_g`, `empty_weight_g`, `rfid_uid`, `storage_location` |
 | `spoolbeacon.report_print_usage` | `printer_id`, `usage` (list of `{slot_key, used_g}`), `status`, `progress_pct`, `external_id`, `print_name` |
 
 Every service also takes `config_entry_id`, which you need only if you run several SpoolBeacon instances. Each service
@@ -134,6 +137,52 @@ response.
 
 Turn the printer's **Auto deduct usage** switch off to pause deduction. While it is off, reports are acknowledged
 and ignored.
+
+## Example: recognise Bambu Lab RFID spools
+
+The Bambu Lab integration exposes one sensor per AMS slot. Its attributes include `tray_uuid`, `name`, `type`,
+`filament_id`, `color`, `tray_weight` and `remain`. Call `spoolbeacon.sync_bambu_slot` whenever a slot changes:
+
+- **Known `tray_uuid`**: the spool is assigned to the slot. Its stored weight is kept, because scale and deductions
+  are more accurate than the printer's estimate. The response contains `remaining_hint` when the estimate differs by
+  more than the scale tolerance.
+- **Unknown `tray_uuid`**: with *Auto-create RFID spools* on, SpoolBeacon creates the product under "Bambu Lab"
+  (matched by `filament_id` and color) and the spool, then assigns it. With the switch off, nothing is created.
+- **Empty or all-zero `tray_uuid`** (third-party spool): ignored, the slot stays as it is. Assign it by hand.
+
+Adapt the entity IDs to your printer. One trigger per slot, mapped to SpoolBeacon slot keys:
+
+```yaml
+automation:
+  - alias: "H2D: sync AMS slots with SpoolBeacon"
+    mode: queued
+    trigger:
+      - platform: state
+        entity_id: sensor.h2d_ams_1_slot_1
+        attribute: tray_uuid
+        id: ams1-1
+      - platform: state
+        entity_id: sensor.h2d_ams_1_slot_4
+        attribute: tray_uuid
+        id: ams1-4
+      # … one trigger per slot, e.g. id: ams2-1, ext-left, ext-right
+    action:
+      - service: spoolbeacon.sync_bambu_slot
+        data:
+          printer_id: 1
+          slot_key: "{{ trigger.id }}"
+          tray_uuid: "{{ trigger.to_state.attributes.tray_uuid | default('') }}"
+          name: "{{ trigger.to_state.attributes.name | default('') }}"
+          type: "{{ trigger.to_state.attributes.type | default('') }}"
+          filament_id: "{{ trigger.to_state.attributes.filament_id | default('') }}"
+          color: "{{ trigger.to_state.attributes.color | default('') }}"
+          tray_weight: "{{ trigger.to_state.attributes.tray_weight | default(1000) }}"
+          remain: "{{ trigger.to_state.attributes.remain | default(-1) }}"
+          filament_diameter: "{{ trigger.to_state.attributes.filament_diameter | default(1.75) }}"
+```
+
+To match RFID spools to products you already created by hand, set the product's **Vendor filament code** (e.g.
+`GFA00`) and exact color hex in SpoolBeacon. Otherwise a new product is created.
 
 ## Example: low-stock notification
 

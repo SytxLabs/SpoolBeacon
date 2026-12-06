@@ -3,6 +3,32 @@
 All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
 (`sytxlabs/spoolbeacon:v<version>`).
 
+## [1.8.0] - 2026-12-06
+
+### Added
+- **RFID spools**:
+  - new `rfid_uid` field on spools (unique, editable on the spool form)
+  - new `filament_code` field on products (e.g. Bambu Lab `GFA00`)
+  - `GET /api/v1/spools/by-rfid/{uid}`
+- **Bambu Lab AMS sync**: `POST /api/v1/printers/{id}/slots/{slot_key}/bambu-sync`
+  - assigns the spool with the reported `tray_uuid` to the slot
+  - with *auto-create RFID spools* on, creates unknown spools including the product (matched by filament code and
+    color, named with an English color name)
+  - ignores spools without RFID
+  - never overwrites the stored weight of a known spool; returns a hint when the printer estimate differs by more
+    than the scale tolerance
+- `POST /api/v1/spools`: create a spool for an existing product, from net weight or a gross scale reading.
+- New setting *Create RFID spools automatically* (`rfid.auto_create`, off by default), in the UI, the API
+  (`rfid_auto_create`) and Home Assistant (switch).
+- Home Assistant: services `sync_bambu_slot` and `create_spool`, switch *Auto-create RFID spools*, `rfid_uid` spool
+  attribute.
+
+### Changed
+- OpenAPI spec version 1.2.0. Backup export/import includes `rfid_uid` and `filament_code`.
+
+### Upgrade notes
+- Database migration `e6f7a8b9c0d1` runs automatically on container start.
+
 ## [1.7.0] - 2026-12-06
 
 ### Added

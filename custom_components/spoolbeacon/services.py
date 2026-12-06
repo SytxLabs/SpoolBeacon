@@ -13,9 +13,10 @@ from homeassistant.helpers import config_validation as cv
 from .api import SpoolBeaconError
 from .const import (
     ATTR_CONFIG_ENTRY_ID, ATTR_EXTERNAL_ID, ATTR_GROSS_G, ATTR_MODE, ATTR_PRINT_NAME, ATTR_PRINTER_ID,
-    ATTR_PROGRESS_PCT, ATTR_SLOT_KEY, ATTR_SPOOL_ID, ATTR_STATUS, ATTR_USAGE, ATTR_USED_G, ATTR_WEIGHT_G,
-    DOMAIN, SERVICE_ASSIGN_SCALE_READING, SERVICE_ASSIGN_SPOOL, SERVICE_CONSUME,
-    SERVICE_REPORT_PRINT_USAGE, SERVICE_SCALE_READING, SERVICE_SET_WEIGHT,
+    ATTR_PRODUCT_ID, ATTR_PROGRESS_PCT, ATTR_SLOT_KEY, ATTR_SPOOL_ID, ATTR_STATUS, ATTR_TRAY_UUID, ATTR_USAGE,
+    ATTR_USED_G, ATTR_WEIGHT_G, BAMBU_TRAY_FIELDS, DOMAIN, SERVICE_ASSIGN_SCALE_READING, SERVICE_ASSIGN_SPOOL,
+    SERVICE_CONSUME, SERVICE_CREATE_SPOOL, SERVICE_REPORT_PRINT_USAGE, SERVICE_SCALE_READING, SERVICE_SET_WEIGHT,
+    SERVICE_SYNC_BAMBU_SLOT,
 )
 from .coordinator import SpoolBeaconCoordinator
 
@@ -52,6 +53,26 @@ REPORT_USAGE_SCHEMA = vol.Schema({
         cv.ensure_list,
         [vol.Schema({vol.Required(ATTR_SLOT_KEY): cv.string, vol.Required(ATTR_USED_G): _GRAMS})],
     ),
+})
+
+# Values come straight from Bambu sensor attributes, so accept strings/numbers and let the server validate.
+_TRAY_VALUE = vol.Any(None, cv.string, vol.Coerce(float))
+SYNC_BAMBU_SLOT_SCHEMA = vol.Schema({
+    **_BASE,
+    vol.Required(ATTR_PRINTER_ID): vol.Coerce(int),
+    vol.Required(ATTR_SLOT_KEY): cv.string,
+    vol.Required(ATTR_TRAY_UUID): vol.Any(None, cv.string),
+    **{vol.Optional(f): _TRAY_VALUE for f in BAMBU_TRAY_FIELDS if f != ATTR_TRAY_UUID},
+})
+CREATE_SPOOL_SCHEMA = vol.Schema({
+    **_BASE,
+    vol.Required(ATTR_PRODUCT_ID): vol.Coerce(int),
+    vol.Optional("initial_weight_g"): _GRAMS,
+    vol.Optional("remaining_weight_g"): _GRAMS,
+    vol.Optional("gross_g"): _GRAMS,
+    vol.Optional("empty_weight_g"): _GRAMS,
+    vol.Optional("rfid_uid"): cv.string,
+    vol.Optional("storage_location"): cv.string,
 })
 
 
@@ -116,6 +137,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 report[key] = call.data[key]
         return await _run(hass, call, lambda api: api.report_usage(call.data[ATTR_PRINTER_ID], report))
 
+    async def sync_bambu_slot(call: ServiceCall) -> ServiceResponse:
+        tray = {f: call.data[f] for f in BAMBU_TRAY_FIELDS if call.data.get(f) is not None}
+        return await _run(hass, call, lambda api: api.bambu_sync_slot(
+            call.data[ATTR_PRINTER_ID], call.data[ATTR_SLOT_KEY], tray
+        ))
+
+    async def create_spool(call: ServiceCall) -> ServiceResponse:
+        payload = {k: v for k, v in call.data.items() if k != ATTR_CONFIG_ENTRY_ID}
+        return await _run(hass, call, lambda api: api.create_spool(payload))
+
     for name, handler, schema in (
         (SERVICE_SET_WEIGHT, set_weight, SET_WEIGHT_SCHEMA),
         (SERVICE_CONSUME, consume, CONSUME_SCHEMA),
@@ -123,6 +154,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_SCALE_READING, scale_reading, SCALE_READING_SCHEMA),
         (SERVICE_ASSIGN_SCALE_READING, assign_scale_reading, ASSIGN_SCALE_READING_SCHEMA),
         (SERVICE_REPORT_PRINT_USAGE, report_print_usage, REPORT_USAGE_SCHEMA),
+        (SERVICE_SYNC_BAMBU_SLOT, sync_bambu_slot, SYNC_BAMBU_SLOT_SCHEMA),
+        (SERVICE_CREATE_SPOOL, create_spool, CREATE_SPOOL_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN, name, handler, schema=schema, supports_response=SupportsResponse.OPTIONAL

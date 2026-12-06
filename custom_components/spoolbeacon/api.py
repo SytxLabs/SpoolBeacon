@@ -69,8 +69,14 @@ class SpoolBeaconApi:
     async def set_auto_deduct(self, printer_id: int, enabled: bool) -> dict:
         return await self._request("PATCH", f"/printers/{printer_id}", {"auto_deduct": enabled})
 
-    async def update_settings(self, **values: float) -> dict:
+    async def update_settings(self, **values: float | bool) -> dict:
         return await self._request("PATCH", "/settings", values)
+
+    async def bambu_sync_slot(self, printer_id: int, slot_key: str, tray: dict) -> dict:
+        return await self._request("POST", f"/printers/{printer_id}/slots/{slot_key}/bambu-sync", tray)
+
+    async def create_spool(self, payload: dict) -> dict:
+        return await self._request("POST", "/spools", payload)
 
     async def report_usage(self, printer_id: int, report: dict) -> dict:
         return await self._request("POST", f"/printers/{printer_id}/usage", report)

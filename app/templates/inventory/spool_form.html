@@ -59,6 +59,14 @@
                               placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
                 <p class="text-xs text-gray-600 mt-1">{{ t('tare.spool_hint') }}</p>
             </div>
+            <div>
+                <label for="rfid_uid" class="block text-xs text-gray-400 mb-1.5">{{ t('rfid.uid_label') }} ({{ t('common.optional') }})</label>
+                <input type="text" id="rfid_uid" name="rfid_uid" maxlength="64"
+                       value="{{ spool.rfid_uid or '' }}"
+                       class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono
+                              placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
+                <p class="text-xs text-gray-600 mt-1">{{ t('rfid.uid_hint') }}</p>
+            </div>
         </div>
     </div>
 

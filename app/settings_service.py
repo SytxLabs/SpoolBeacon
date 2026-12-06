@@ -13,6 +13,8 @@ _DEFAULTS: dict[str, str] = {
     # stock / scale (0 = minimum-stock warning off)
     "stock.min_weight_g": "0",
     "scale.tolerance_g": "2",
+    # create unknown RFID spools (e.g. Bambu Lab) automatically when a printer slot reports them
+    "rfid.auto_create": "0",
     # scheduler
     "scheduler.enabled": "0",
     "scheduler.interval_minutes": "360",

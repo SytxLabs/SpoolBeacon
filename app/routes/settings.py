@@ -93,6 +93,7 @@ async def save():
         for field, key in (("stock_min_weight_g", "stock.min_weight_g"), ("scale_tolerance_g", "scale.tolerance_g")):
             value, ok = parse_optional_weight(form.get(field))
             updates[key] = f"{value:g}" if ok and value is not None else current[key]
+        updates["rfid.auto_create"] = cb("rfid_auto_create")
 
         await set_many(session, updates)
 

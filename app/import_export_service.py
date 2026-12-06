@@ -28,6 +28,7 @@ def _product_key(p: FilamentProduct) -> dict:
 def _spool_dict(s: Spool) -> dict:
     return {
         "spool_code": s.spool_code,
+        "rfid_uid": s.rfid_uid,
         "status": s.status.value,
         "initial_weight_g": s.initial_weight_g,
         "remaining_weight_g": s.remaining_weight_g,
@@ -81,6 +82,7 @@ async def export_bundle(session) -> dict:
                         "color_hex": p.color_hex, "color_name_2": p.color_name_2, "color_hex_2": p.color_hex_2,
                         "diameter_mm": p.diameter_mm, "nominal_weight_g": p.nominal_weight_g, "notes": p.notes,
                         "empty_spool_weight_g": p.empty_spool_weight_g,
+                        "filament_code": p.filament_code,
                         "shop_links": [
                             {
                                 "shop_name": sl.shop_name, "url": sl.url, "currency": sl.currency,
@@ -160,7 +162,8 @@ async def _upsert_product(session, mfr_id: int, data: dict) -> tuple[FilamentPro
         manufacturer_id=mfr_id, name=data["name"], material=data["material"], color_name=data["color_name"],
         color_hex=data.get("color_hex"), color_name_2=data.get("color_name_2"), color_hex_2=data.get("color_hex_2"),
         diameter_mm=data.get("diameter_mm", 1.75), nominal_weight_g=data.get("nominal_weight_g", 1000),
-        empty_spool_weight_g=data.get("empty_spool_weight_g"), notes=data.get("notes"),
+        empty_spool_weight_g=data.get("empty_spool_weight_g"), filament_code=data.get("filament_code"),
+        notes=data.get("notes"),
     )
     session.add(p)
     await session.flush()
@@ -227,10 +230,14 @@ async def _upsert_spool(session, product_id: int, purchase_line_id: int | None, 
     )).scalar_one_or_none()
     if sp:
         return sp, False
+    rfid_uid = data.get("rfid_uid")
+    if rfid_uid and await session.scalar(select(Spool.id).where(Spool.rfid_uid == rfid_uid)):
+        rfid_uid = None  # already used by another spool; keep the import additive instead of failing
     sp = Spool(
         filament_product_id=product_id, purchase_line_id=purchase_line_id, spool_code=data["spool_code"],
         status=SpoolStatus(data.get("status", "new")), initial_weight_g=data["initial_weight_g"],
         remaining_weight_g=data["remaining_weight_g"], empty_weight_g=data.get("empty_weight_g"),
+        rfid_uid=rfid_uid,
         storage_location=data.get("storage_location"),
         storage_status=StorageStatus(data.get("storage_status", "unknown")),
         opened_at=datetime.fromisoformat(data["opened_at"]) if data.get("opened_at") else None,

@@ -232,6 +232,14 @@
                           placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
             <p class="text-xs text-gray-600 mt-1">{{ t('tare.product_hint') }}</p>
         </div>
+        <div>
+            <label for="filament_code" class="block text-xs text-gray-400 mb-1.5">{{ t('rfid.filament_code_label') }} ({{ t('common.optional') }})</label>
+            <input type="text" id="filament_code" name="filament_code" maxlength="32"
+                   value="{{ field_val('filament_code') }}" placeholder="e.g. GFA00"
+                   class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white font-mono
+                          placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30">
+            <p class="text-xs text-gray-600 mt-1">{{ t('rfid.filament_code_hint') }}</p>
+        </div>
     </div>
 
     <!-- Notes -->
