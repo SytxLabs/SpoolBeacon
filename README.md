@@ -61,7 +61,7 @@ Track spools, purchases and shop prices — get notified when a filament hits yo
 | **REST API**         | Full JSON API with bearer-token auth — read/write inventory, spools and print jobs. Interactive docs at `/api/docs` (Swagger UI).                                             |
 | **Scale support**    | Empty-spool (tare) weight per manufacturer, product or spool. Report gross weight from a scale and SpoolBeacon stores the net filament weight, with a configurable tolerance.  |
 | **Printers & slots** | Map AMS trays / external spool holders to spools. Print usage reported per slot is deducted automatically (proportionally for cancelled prints), switchable per printer.      |
-| **RFID spools**      | Spools carry a vendor RFID id. Bambu Lab AMS slots reported via Home Assistant are matched by `tray_uuid`; unknown Bambu spools can be created automatically (switchable). |
+| **RFID spools**      | Spools carry a vendor RFID id plus an optional second tag (e.g. an NFC sticker). Bambu Lab AMS slots reported via Home Assistant are matched by `tray_uuid`; unknown Bambu spools can be created automatically (switchable). |
 | **Home Assistant**   | HACS custom integration: spool weight/fill sensors, slot selects, auto-deduct switches, minimum-stock and scale-tolerance numbers, services. See [docs/home-assistant.md](docs/home-assistant.md). |
 
 ---
@@ -268,16 +268,20 @@ Authorization: Bearer <your-token>
 |--------|------------------------------|--------------------------------------------------------------------------------|
 | GET    | `/api/v1/health`             | Health check (no auth required)                                                |
 | GET    | `/api/v1/manufacturers`      | List all manufacturers                                                         |
-| GET    | `/api/v1/products`           | List all filament products                                                     |
+| POST   | `/api/v1/manufacturers`      | Create a manufacturer `{"name": "Anycubic", "empty_spool_weight_g": 180}`      |
+| PATCH  | `/api/v1/manufacturers/{id}` | Change `empty_spool_weight_g` or `website`                                     |
+| GET    | `/api/v1/materials`          | Suggested materials and variants plus all materials in use                     |
+| GET    | `/api/v1/products`           | List products — filter with `?manufacturer=`, `?manufacturer_id=`, `?material=`, `?color=`, `?q=` |
+| POST   | `/api/v1/products`           | Create a product; `manufacturer_name` creates the manufacturer when unknown    |
 | GET    | `/api/v1/products/{id}`      | Product detail including all spools                                            |
 | GET    | `/api/v1/spools`             | List spools — filter with `?status=new\|opened\|almost_empty\|empty\|archived` |
 | GET    | `/api/v1/spools/{id}`        | Single spool                                                                   |
-| PATCH  | `/api/v1/spools/{id}`        | Update remaining weight `{"remaining_g": 450}` — status auto-updates           |
+| PATCH  | `/api/v1/spools/{id}`        | Update `remaining_g`, `rfid_uid`, `secondary_rfid_uid`, `empty_weight_g`, `storage_location`, `notes`, `status` |
 | GET    | `/api/v1/prints`             | Paginated print jobs (`?page=`, `?per_page=` max 100)                          |
 | POST   | `/api/v1/prints`             | Plan a new print job (status `planned`, no weight deducted yet)                |
 | PATCH  | `/api/v1/prints/{id}/status` | Move a job between `planned`/`printing`/`done`                                 |
 | GET    | `/api/v1/spools/by-code/{code}` | Look up a spool by its spool code                                           |
-| GET    | `/api/v1/spools/by-rfid/{uid}` | Look up a spool by its RFID id (e.g. Bambu Lab `tray_uuid`)                  |
+| GET    | `/api/v1/spools/by-rfid/{uid}` | Look up a spool by its RFID or NFC tag id (primary or secondary tag)          |
 | POST   | `/api/v1/spools`             | Create a spool for a product `{"product_id": 3, "gross_g": 1180}`             |
 | POST   | `/api/v1/spools/{id}/weigh`  | Gross scale reading `{"gross_g": 1234.5}` → net weight via empty spool weight |
 | POST   | `/api/v1/spools/{id}/consume` | Deduct grams `{"used_g": 12.3}`                                             |

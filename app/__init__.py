@@ -8,6 +8,7 @@ from .config import Config
 from .csrf import generate_csrf_token, validate_csrf
 from .database import init_db
 from .i18n import t, get_locale, SUPPORTED_LOCALES, DEFAULT_LOCALE
+from .materials import KNOWN_MATERIALS
 
 auth_manager = QuartAuth()
 
@@ -30,6 +31,7 @@ def create_app(config_class=Config) -> Quart:
     init_db(app.config["DATABASE_URL"])
 
     app.jinja_env.globals["t"] = t
+    app.jinja_env.globals["known_materials"] = KNOWN_MATERIALS
 
     from .routes.auth import auth_bp
     from .routes.dashboard import dashboard_bp

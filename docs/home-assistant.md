@@ -18,7 +18,7 @@ SpoolBeacon ships a custom integration in `custom_components/spoolbeacon`. It po
 
 | Entity | Type | Notes |
 |---|---|---|
-| `<spool> Remaining` | sensor (g) | One device per active spool. Attributes: `spool_id`, `spool_code`, `material`, `manufacturer`, `color_name`, `color_hex`, `color_hex_2`, `storage_location`, `status`, `fill_percent`, `empty_weight_g`, `below_min` |
+| `<spool> Remaining` | sensor (g) | One device per active spool. Attributes: `spool_id`, `spool_code`, `product_id`, `rfid_uid`, `secondary_rfid_uid`, `material`, `manufacturer`, `color_name`, `color_hex`, `color_hex_2`, `storage_location`, `status`, `fill_percent`, `empty_weight_g`, `below_min` |
 | `<spool> Fill level` | sensor (%) | |
 | `SpoolBeacon Spools below minimum` | sensor | Count of spools under the minimum stock. Attributes list the spools |
 | `SpoolBeacon Total <material>` | sensor (g) | Remaining grams per material, excluding archived spools |
@@ -40,11 +40,37 @@ Spools that are archived or deleted in SpoolBeacon become `unavailable`. You can
 | `spoolbeacon.scale_reading` | `gross_g`: stores a reading without a spool |
 | `spoolbeacon.assign_scale_reading` | `spool_id`: applies the latest reading (max. 10 minutes old) |
 | `spoolbeacon.sync_bambu_slot` | `printer_id`, `slot_key`, `tray_uuid`, `name`, `type`, `filament_id`, `color`, `tray_weight`, `remain`, `filament_diameter` |
-| `spoolbeacon.create_spool` | `product_id`, optional `initial_weight_g`, `remaining_weight_g` or `gross_g`, `empty_weight_g`, `rfid_uid`, `storage_location` |
+| `spoolbeacon.create_product` | `manufacturer_id` or `manufacturer_name` (created when unknown), `name`, `material`, `color_name`, optional `color_hex`, `dual_color`, `color_name_2`, `color_hex_2`, `diameter_mm`, `nominal_weight_g`, `empty_spool_weight_g`, `manufacturer_empty_spool_weight_g`, `filament_code`, `notes`. Returns the existing product when it already exists (`created: false`) |
+| `spoolbeacon.create_spool` | `product_id`, optional `initial_weight_g`, `remaining_weight_g` or `gross_g`, `empty_weight_g`, `rfid_uid`, `secondary_rfid_uid`, `storage_location`, `notes`. Returns the new spool with `id` and `spool_code` |
+| `spoolbeacon.update_spool` | `spool_id`, optional `remaining_weight_g`, `empty_weight_g`, `rfid_uid`, `secondary_rfid_uid`, `storage_location`, `notes`, `status`. Empty text clears a field |
+| `spoolbeacon.list_products` | Optional filters `manufacturer_id`, `manufacturer`, `material`, `color` (name part or `#hex`), `query` (name part). Response only |
+| `spoolbeacon.list_manufacturers` | Response only. Includes each manufacturer's `empty_spool_weight_g` |
+| `spoolbeacon.list_materials` | Response only. Suggested materials and variants plus every material in use |
 | `spoolbeacon.report_print_usage` | `printer_id`, `usage` (list of `{slot_key, used_g}`), `status`, `progress_pct`, `external_id`, `print_name` |
 
 Every service also takes `config_entry_id`, which you need only if you run several SpoolBeacon instances. Each service
-returns the API response, so you can use `response_variable` in scripts.
+returns the API response, so you can use `response_variable` in scripts. The `list_*` services must be called with a
+`response_variable`.
+
+## Events
+
+| Event | Fired when | Data |
+|---|---|---|
+| `spoolbeacon_spool_created` | A spool is created through `create_spool`, or a new spool shows up in the next poll (e.g. created in the web UI) | The spool as returned by the API, plus `config_entry_id` |
+| `spoolbeacon_spool_updated` | `update_spool` changed a spool | Same as above |
+| `spoolbeacon_product_created` | `create_product` created a new product | The product, plus `config_entry_id` |
+
+Each spool fires `spoolbeacon_spool_created` once, even when both the service and the next poll see it.
+
+## Tags: vendor RFID and NFC stickers
+
+A spool has two tag fields:
+
+- `rfid_uid`: the vendor RFID id, e.g. the Bambu Lab `tray_uuid` (set by `sync_bambu_slot`).
+- `secondary_rfid_uid`: any extra tag, e.g. the 7-byte UID of an NFC sticker you put on the spool.
+
+`GET /api/v1/spools/by-rfid/{uid}` finds a spool by either field. Tag ids are stored in upper case without
+separators, so `04:85:59:0A:13:6F:80` and `0485590a136f80` are the same tag. A tag can belong to one spool only.
 
 Printer IDs are shown on the **Printers** page in SpoolBeacon. Slot keys are shown under each slot. Spool IDs are
 the `spool_id` attribute of the remaining-weight sensor.
@@ -183,6 +209,48 @@ automation:
 
 To match RFID spools to products you already created by hand, set the product's **Vendor filament code** (e.g.
 `GFA00`) and exact color hex in SpoolBeacon. Otherwise a new product is created.
+
+## Example: new spool from an NFC tag and the scale
+
+Put the spool on the scale and hold its NFC sticker to the reader. A known tag updates the weight. An unknown tag
+creates the product (if needed) and the spool in one go, then weighs it. This script expects the tag UID, the gross
+weight and the selections from your own dialog:
+
+```yaml
+script:
+  spoolbeacon_new_spool:
+    fields:
+      tag: {}
+      gross_g: {}
+      manufacturer: {}
+      name: {}
+      material: {}
+      color_name: {}
+      color_hex: {}
+    sequence:
+      - service: spoolbeacon.create_product
+        data:
+          manufacturer_name: "{{ manufacturer }}"
+          name: "{{ name }}"
+          material: "{{ material }}"
+          color_name: "{{ color_name }}"
+          color_hex: "{{ color_hex }}"
+        response_variable: product
+      - service: spoolbeacon.create_spool
+        data:
+          product_id: "{{ product.id }}"
+          gross_g: "{{ gross_g }}"
+          secondary_rfid_uid: "{{ tag }}"
+        response_variable: spool
+      - service: notify.notify
+        data:
+          message: "Created {{ spool.spool_code }} with {{ spool.remaining_weight_g }} g"
+```
+
+`create_spool` needs an empty spool weight to convert `gross_g`: set it on the manufacturer (e.g. 208 g), the
+product, or pass `empty_weight_g`. To fill your dialog, use `spoolbeacon.list_manufacturers`,
+`spoolbeacon.list_materials` and `spoolbeacon.list_products` with a `response_variable`. To add a sticker to a
+spool that already exists, call `spoolbeacon.update_spool` with `spool_id` and `secondary_rfid_uid`.
 
 ## Example: low-stock notification
 

@@ -10,7 +10,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import SpoolBeaconApi, SpoolBeaconAuthError, SpoolBeaconError
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, EVENT_SPOOL_CREATED
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,6 +39,17 @@ class SpoolBeaconCoordinator(DataUpdateCoordinator[SpoolBeaconData]):
             update_interval=DEFAULT_SCAN_INTERVAL,
         )
         self.api = api
+        self.hub_device_id: str | None = None
+        # Spool ids seen so far; None until the first refresh so existing spools fire no event.
+        self._known_spool_ids: set[int] | None = None
+
+    def fire_spool_event(self, event_type: str, spool: dict) -> None:
+        if event_type == EVENT_SPOOL_CREATED:
+            if self._known_spool_ids is not None and spool["id"] in self._known_spool_ids:
+                return
+            if self._known_spool_ids is not None:
+                self._known_spool_ids.add(spool["id"])
+        self.hass.bus.async_fire(event_type, {"config_entry_id": self.config_entry.entry_id, **spool})
 
     def apply_printer(self, printer: dict) -> None:
         """Show a write result immediately; the debounced refresh may lag up to 10 s."""
@@ -56,8 +67,14 @@ class SpoolBeaconCoordinator(DataUpdateCoordinator[SpoolBeaconData]):
             raise ConfigEntryAuthFailed(str(err)) from err
         except SpoolBeaconError as err:
             raise UpdateFailed(str(err)) from err
+        spools = {s["id"]: s for s in raw.get("spools", [])}
+        if self._known_spool_ids is None:
+            self._known_spool_ids = set(spools)
+        else:
+            for spool_id in spools.keys() - self._known_spool_ids:
+                self.fire_spool_event(EVENT_SPOOL_CREATED, spools[spool_id])
         return SpoolBeaconData(
-            spools={s["id"]: s for s in raw.get("spools", [])},
+            spools=spools,
             printers={p["id"]: p for p in raw.get("printers", [])},
             stats=raw.get("stats", {}),
             settings=raw.get("settings", {}),

@@ -22,7 +22,8 @@ from app.settings_service import get_all as get_settings, set_many as set_settin
 from app.spool_service import (
     apply_remaining, create_spool, effective_empty_weight, net_from_gross, unassign_spool_elsewhere,
 )
-from app.rfid_service import normalize_rfid, sync_bambu_slot
+from app.materials import KNOWN_MATERIALS
+from app.rfid_service import normalize_rfid, parse_color, rfid_match, rfid_owner, sync_bambu_slot
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -53,6 +54,15 @@ def api_key_required(f):
 async def health():
     return jsonify({"status": "ok"})
 
+def _manufacturer_dict(m: Manufacturer) -> dict:
+    return {
+        "id": m.id,
+        "name": m.name,
+        "website": m.website,
+        "empty_spool_weight_g": m.empty_spool_weight_g,
+    }
+
+
 @api_bp.get("/v1/manufacturers")
 @api_key_required
 async def list_manufacturers():
@@ -60,25 +70,202 @@ async def list_manufacturers():
         rows = (await session.execute(
             select(Manufacturer).order_by(Manufacturer.name)
         )).scalars().all()
-    return jsonify([
-        {
-            "id": m.id,
-            "name": m.name,
-            "website": m.website,
-        }
-        for m in rows
-    ])
+    return jsonify([_manufacturer_dict(m) for m in rows])
+
+
+def _clean_str(data: dict, key: str, max_len: int) -> str | None:
+    value = data.get(key)
+    if value is None:
+        return None
+    return str(value).strip()[:max_len] or None
+
+
+async def _find_manufacturer(session, name: str) -> Manufacturer | None:
+    return await session.scalar(
+        select(Manufacturer).where(func.lower(Manufacturer.name) == name.lower())
+    )
+
+
+@api_bp.post("/v1/manufacturers")
+@api_key_required
+async def create_manufacturer():
+    data = await request.get_json(silent=True) or {}
+    name = _clean_str(data, "name", 128)
+    if not name:
+        return await _json_error(400, "'name' required")
+    empty_weight, ok = _parse_optional_non_negative(data, "empty_spool_weight_g")
+    if not ok:
+        return await _json_error(400, "'empty_spool_weight_g' must be a non-negative number")
+    async with get_db() as session:
+        if await _find_manufacturer(session, name):
+            return await _json_error(409, f"Manufacturer '{name}' already exists")
+        mfr = Manufacturer(
+            name=name, website=_clean_str(data, "website", 256), empty_spool_weight_g=empty_weight,
+        )
+        session.add(mfr)
+        await session.flush()
+        return jsonify(_manufacturer_dict(mfr)), 201
+
+
+@api_bp.patch("/v1/manufacturers/<int:manufacturer_id>")
+@api_key_required
+async def patch_manufacturer(manufacturer_id: int):
+    data = await request.get_json(silent=True) or {}
+    if not {"empty_spool_weight_g", "website"} & data.keys():
+        return await _json_error(400, "Body must include 'empty_spool_weight_g' or 'website'")
+    empty_weight, ok = _parse_optional_non_negative(data, "empty_spool_weight_g")
+    if not ok:
+        return await _json_error(400, "'empty_spool_weight_g' must be a non-negative number or null")
+    async with get_db() as session:
+        mfr = await session.get(Manufacturer, manufacturer_id)
+        if not mfr:
+            return await _json_error(404, "Manufacturer not found")
+        if "empty_spool_weight_g" in data:
+            mfr.empty_spool_weight_g = empty_weight
+        if "website" in data:
+            mfr.website = _clean_str(data, "website", 256)
+        await session.flush()
+        return jsonify(_manufacturer_dict(mfr))
+
+
+@api_bp.get("/v1/materials")
+@api_key_required
+async def list_materials():
+    """Suggested materials plus every material already used by a product."""
+    async with get_db() as session:
+        used = (await session.execute(
+            select(FilamentProduct.material).distinct().order_by(FilamentProduct.material)
+        )).scalars().all()
+    known_lower = {m.lower() for m in KNOWN_MATERIALS}
+    return jsonify({
+        "materials": [*KNOWN_MATERIALS, *(m for m in used if m.lower() not in known_lower)],
+        "used": list(used),
+    })
+
 
 @api_bp.get("/v1/products")
 @api_key_required
 async def list_products():
+    """Optional filters: manufacturer_id, manufacturer (name), material, color (name or #hex), q (name)."""
+    args = request.args
+    q = (
+        select(FilamentProduct)
+        .join(FilamentProduct.manufacturer)
+        .options(selectinload(FilamentProduct.manufacturer))
+        .order_by(Manufacturer.name, FilamentProduct.material, FilamentProduct.name, FilamentProduct.color_name)
+    )
+    if args.get("manufacturer_id", "").isdigit():
+        q = q.where(FilamentProduct.manufacturer_id == int(args["manufacturer_id"]))
+    if args.get("manufacturer"):
+        q = q.where(func.lower(Manufacturer.name) == args["manufacturer"].strip().lower())
+    if args.get("material"):
+        q = q.where(func.lower(FilamentProduct.material) == args["material"].strip().lower())
+    if args.get("color"):
+        color = args["color"].strip()
+        hex_value = parse_color(color) if color.startswith("#") else None
+        if hex_value:
+            q = q.where(func.upper(FilamentProduct.color_hex) == hex_value)
+        else:
+            q = q.where(func.lower(FilamentProduct.color_name).contains(color.lower()))
+    if args.get("q"):
+        q = q.where(func.lower(FilamentProduct.name).contains(args["q"].strip().lower()))
     async with get_db() as session:
-        rows = (await session.execute(
-            select(FilamentProduct)
-            .options(selectinload(FilamentProduct.manufacturer))
-            .order_by(FilamentProduct.id)
-        )).scalars().all()
+        rows = (await session.execute(q)).scalars().all()
     return jsonify([_product_summary(p) for p in rows])
+
+
+def _parse_product(data: dict) -> tuple[dict | None, str | None]:
+    """Validate a product body. Returns (fields, error)."""
+    fields: dict = {}
+    for key, max_len in (("name", 128), ("material", 64), ("color_name", 64)):
+        fields[key] = _clean_str(data, key, max_len)
+        if not fields[key]:
+            return None, f"'{key}' required"
+    dual = data.get("dual_color")
+    if dual is not None and not isinstance(dual, bool):
+        return None, "'dual_color' must be a boolean"
+    for key in ("color_hex", "color_hex_2"):
+        raw = _clean_str(data, key, 16)
+        fields[key] = parse_color(raw) if raw else None
+        if raw and not fields[key]:
+            return None, f"'{key}' must be a hex color like #1A2B3C"
+    fields["color_name_2"] = _clean_str(data, "color_name_2", 64)
+    if dual is False:
+        fields["color_name_2"] = fields["color_hex_2"] = None
+    elif dual and not (fields["color_name_2"] or fields["color_hex_2"]):
+        return None, "'dual_color' needs 'color_name_2' or 'color_hex_2'"
+    try:
+        fields["diameter_mm"] = float(data.get("diameter_mm") or 1.75)
+        fields["nominal_weight_g"] = int(data.get("nominal_weight_g") or 1000)
+    except (TypeError, ValueError):
+        return None, "'diameter_mm' and 'nominal_weight_g' must be numbers"
+    if fields["diameter_mm"] <= 0 or fields["nominal_weight_g"] <= 0:
+        return None, "'diameter_mm' and 'nominal_weight_g' must be positive"
+    fields["empty_spool_weight_g"], ok = _parse_optional_non_negative(data, "empty_spool_weight_g")
+    if not ok:
+        return None, "'empty_spool_weight_g' must be a non-negative number"
+    fields["filament_code"] = _clean_str(data, "filament_code", 32)
+    fields["notes"] = _clean_str(data, "notes", 10000)
+    return fields, None
+
+
+@api_bp.post("/v1/products")
+@api_key_required
+async def create_product():
+    """Create a filament product; the manufacturer is created by name when unknown.
+
+    Returns the existing product (200, created=false) when manufacturer, name, material,
+    color and diameter already match, so retries do not create duplicates.
+    """
+    data = await request.get_json(silent=True) or {}
+    fields, error = _parse_product(data)
+    if error:
+        return await _json_error(400, error)
+    mfr_name = _clean_str(data, "manufacturer_name", 128)
+    mfr_empty_weight, ok = _parse_optional_non_negative(data, "manufacturer_empty_spool_weight_g")
+    if not ok:
+        return await _json_error(400, "'manufacturer_empty_spool_weight_g' must be a non-negative number")
+
+    async with get_db() as session:
+        mfr = None
+        if data.get("manufacturer_id") is not None:
+            try:
+                mfr = await session.get(Manufacturer, int(data["manufacturer_id"]))
+            except (TypeError, ValueError):
+                return await _json_error(400, "'manufacturer_id' must be an integer")
+            if not mfr:
+                return await _json_error(404, "Manufacturer not found")
+        elif mfr_name:
+            mfr = await _find_manufacturer(session, mfr_name)
+        else:
+            return await _json_error(400, "'manufacturer_id' or 'manufacturer_name' required")
+        manufacturer_created = mfr is None
+        if mfr is None:
+            mfr = Manufacturer(name=mfr_name, empty_spool_weight_g=mfr_empty_weight)
+            session.add(mfr)
+            await session.flush()
+
+        existing = await session.scalar(
+            select(FilamentProduct).where(
+                FilamentProduct.manufacturer_id == mfr.id,
+                FilamentProduct.name == fields["name"],
+                FilamentProduct.material == fields["material"],
+                FilamentProduct.color_name == fields["color_name"],
+                FilamentProduct.diameter_mm == fields["diameter_mm"],
+            )
+        )
+        product = existing or FilamentProduct(manufacturer_id=mfr.id, **fields)
+        if not existing:
+            session.add(product)
+            await session.flush()
+        product = (await session.execute(
+            select(FilamentProduct).options(selectinload(FilamentProduct.manufacturer))
+            .where(FilamentProduct.id == product.id).execution_options(populate_existing=True)
+        )).scalar_one()
+        result = _product_summary(product)
+        result["created"] = existing is None
+        result["manufacturer_created"] = manufacturer_created
+        return jsonify(result), 200 if existing else 201
 
 
 @api_bp.get("/v1/products/<int:product_id>")
@@ -113,6 +300,14 @@ def _product_summary(p: FilamentProduct) -> dict:
         "color_hex_2": p.color_hex_2,
         "diameter_mm": p.diameter_mm,
         "nominal_weight_g": p.nominal_weight_g,
+        "empty_spool_weight_g": p.empty_spool_weight_g,
+        "effective_empty_spool_weight_g": (
+            p.empty_spool_weight_g if p.empty_spool_weight_g is not None
+            else p.manufacturer.empty_spool_weight_g
+        ),
+        "filament_code": p.filament_code,
+        "display_name": p.display_name,
+        "notes": p.notes,
     }
 
 @api_bp.get("/v1/spools")
@@ -147,28 +342,61 @@ async def get_spool(spool_id: int):
     return jsonify(_spool_dict(spool))
 
 
+_SPOOL_PATCH_FIELDS = (
+    "remaining_g", "rfid_uid", "secondary_rfid_uid", "empty_weight_g", "storage_location", "notes", "status",
+)
+
+
 @api_bp.patch("/v1/spools/<int:spool_id>")
 @api_key_required
 async def patch_spool(spool_id: int):
+    """Partial update; null or "" clears rfid_uid, secondary_rfid_uid, empty_weight_g, storage_location, notes."""
     data = await request.get_json(silent=True) or {}
-    if "remaining_g" not in data:
-        return await _json_error(400, "Body must include 'remaining_g'")
-    try:
-        remaining = float(data["remaining_g"])
-        if remaining < 0:
-            raise ValueError
-    except (TypeError, ValueError):
-        return await _json_error(400, "'remaining_g' must be a non-negative number")
+    if not set(_SPOOL_PATCH_FIELDS) & data.keys():
+        return await _json_error(400, f"Body must include one of: {list(_SPOOL_PATCH_FIELDS)}")
+    remaining = None
+    if "remaining_g" in data:
+        remaining = _parse_non_negative(data, "remaining_g")
+        if remaining is None:
+            return await _json_error(400, "'remaining_g' must be a non-negative number")
+    empty_weight, ok = _parse_optional_non_negative(data, "empty_weight_g")
+    if not ok:
+        return await _json_error(400, "'empty_weight_g' must be a non-negative number or null")
+    status = None
+    if "status" in data:
+        try:
+            status = SpoolStatus(data["status"])
+        except ValueError:
+            return await _json_error(400, f"Invalid status. Valid values: {[s.value for s in SpoolStatus]}")
+    tags = {key: normalize_rfid(data.get(key)) for key in ("rfid_uid", "secondary_rfid_uid") if key in data}
 
     async with get_db() as session:
         spool = (await session.execute(
-            select(Spool).where(Spool.id == spool_id).with_for_update()
+            _spool_query().where(Spool.id == spool_id).with_for_update()
         )).scalar_one_or_none()
         if not spool:
             return await _json_error(404, "Spool not found")
-        apply_remaining(spool, remaining, "api")
+        new_primary = tags.get("rfid_uid", spool.rfid_uid)
+        new_secondary = tags.get("secondary_rfid_uid", spool.secondary_rfid_uid)
+        if new_primary and new_primary == new_secondary:
+            return await _json_error(400, "'rfid_uid' and 'secondary_rfid_uid' must differ")
+        for uid in tags.values():
+            owner = await rfid_owner(session, uid, spool.id)
+            if owner:
+                return await _json_error(409, f"Tag {uid} is already used by spool {owner}")
+        for key, uid in tags.items():
+            setattr(spool, key, uid)
+        if "empty_weight_g" in data:
+            spool.empty_weight_g = empty_weight
+        if "storage_location" in data:
+            spool.storage_location = _clean_str(data, "storage_location", 128)
+        if "notes" in data:
+            spool.notes = _clean_str(data, "notes", 10000)
+        if remaining is not None:
+            apply_remaining(spool, remaining, "api")
+        if status is not None:
+            spool.status = status
         await session.flush()
-        await session.refresh(spool)
         return jsonify(_spool_dict(spool))
 
 
@@ -177,6 +405,7 @@ def _spool_dict(s: Spool) -> dict:
         "id": s.id,
         "spool_code": s.spool_code,
         "rfid_uid": s.rfid_uid,
+        "secondary_rfid_uid": s.secondary_rfid_uid,
         "product_id": s.filament_product_id,
         "status": s.status.value,
         "initial_weight_g": s.initial_weight_g,
@@ -184,6 +413,7 @@ def _spool_dict(s: Spool) -> dict:
         "fill_percent": s.fill_percent,
         "storage_location": s.storage_location,
         "storage_status": s.storage_status.value,
+        "notes": s.notes,
         "opened_at": s.opened_at.isoformat() if s.opened_at else None,
         "last_dried_at": s.last_dried_at.isoformat() if s.last_dried_at else None,
         "last_weight_update_at": s.last_weight_update_at.isoformat() if s.last_weight_update_at else None,
@@ -270,7 +500,7 @@ async def get_spool_by_rfid(uid: str):
         return await _json_error(404, "Spool not found")
     async with get_db() as session:
         spool = (await session.execute(
-            _spool_query().where(Spool.rfid_uid == normalized)
+            _spool_query().where(rfid_match(normalized))
         )).scalar_one_or_none()
     if not spool:
         return await _json_error(404, "Spool not found")
@@ -300,7 +530,10 @@ async def create_spool_endpoint():
             return await _json_error(400, f"'{key}' must be a non-negative number")
     if values["remaining_weight_g"] is not None and values["gross_g"] is not None:
         return await _json_error(400, "Pass either 'remaining_weight_g' or 'gross_g', not both")
-    rfid_uid = normalize_rfid(data.get("rfid_uid")) if data.get("rfid_uid") else None
+    rfid_uid = normalize_rfid(data.get("rfid_uid"))
+    secondary_rfid_uid = normalize_rfid(data.get("secondary_rfid_uid"))
+    if rfid_uid and rfid_uid == secondary_rfid_uid:
+        return await _json_error(400, "'rfid_uid' and 'secondary_rfid_uid' must differ")
 
     async with get_db() as session:
         product = (await session.execute(
@@ -309,8 +542,10 @@ async def create_spool_endpoint():
         )).scalar_one_or_none()
         if not product:
             return await _json_error(404, "Product not found")
-        if rfid_uid and await session.scalar(select(Spool.id).where(Spool.rfid_uid == rfid_uid)):
-            return await _json_error(409, f"A spool with RFID {rfid_uid} already exists")
+        for uid in (rfid_uid, secondary_rfid_uid):
+            owner = await rfid_owner(session, uid)
+            if owner:
+                return await _json_error(409, f"Tag {uid} is already used by spool {owner}")
 
         initial = values["initial_weight_g"] or float(product.nominal_weight_g or 1000)
         remaining = values["remaining_weight_g"]
@@ -329,6 +564,7 @@ async def create_spool_endpoint():
             session, product.id, initial, initial if remaining is None else remaining,
             "scale" if values["gross_g"] is not None else "api",
             rfid_uid=rfid_uid,
+            secondary_rfid_uid=secondary_rfid_uid,
             empty_weight_g=values["empty_weight_g"],
             storage_location=str(data.get("storage_location") or "").strip()[:128] or None,
             notes=str(data.get("notes") or "").strip() or None,

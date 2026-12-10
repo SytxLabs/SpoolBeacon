@@ -247,9 +247,194 @@ create_spool:
     rfid_uid:
       selector:
         text:
+    secondary_rfid_uid:
+      selector:
+        text:
     storage_location:
       selector:
         text:
+    notes:
+      selector:
+        text:
+          multiline: true
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: spoolbeacon
+
+update_spool:
+  fields:
+    spool_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    remaining_weight_g:
+      selector:
+        number:
+          min: 0
+          max: 20000
+          step: 0.1
+          unit_of_measurement: g
+          mode: box
+    empty_weight_g:
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: 0.1
+          unit_of_measurement: g
+          mode: box
+    rfid_uid:
+      selector:
+        text:
+    secondary_rfid_uid:
+      example: 0485590A136F80
+      selector:
+        text:
+    storage_location:
+      selector:
+        text:
+    notes:
+      selector:
+        text:
+          multiline: true
+    status:
+      selector:
+        select:
+          translation_key: spool_status
+          options:
+            - new
+            - opened
+            - almost_empty
+            - empty
+            - archived
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: spoolbeacon
+
+create_product:
+  fields:
+    manufacturer_id:
+      selector:
+        number:
+          min: 1
+          mode: box
+    manufacturer_name:
+      example: Anycubic
+      selector:
+        text:
+    name:
+      required: true
+      example: PLA Basic
+      selector:
+        text:
+    material:
+      required: true
+      example: PLA
+      selector:
+        text:
+    color_name:
+      required: true
+      example: Brown
+      selector:
+        text:
+    color_hex:
+      example: "#6B4226"
+      selector:
+        text:
+    dual_color:
+      selector:
+        boolean:
+    color_name_2:
+      selector:
+        text:
+    color_hex_2:
+      selector:
+        text:
+    diameter_mm:
+      default: 1.75
+      selector:
+        number:
+          min: 1
+          max: 3
+          step: 0.01
+          unit_of_measurement: mm
+          mode: box
+    nominal_weight_g:
+      default: 1000
+      selector:
+        number:
+          min: 0
+          max: 20000
+          unit_of_measurement: g
+          mode: box
+    empty_spool_weight_g:
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: 0.1
+          unit_of_measurement: g
+          mode: box
+    manufacturer_empty_spool_weight_g:
+      selector:
+        number:
+          min: 0
+          max: 5000
+          step: 0.1
+          unit_of_measurement: g
+          mode: box
+    filament_code:
+      selector:
+        text:
+    notes:
+      selector:
+        text:
+          multiline: true
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: spoolbeacon
+
+list_products:
+  fields:
+    manufacturer_id:
+      selector:
+        number:
+          min: 1
+          mode: box
+    manufacturer:
+      example: Bambu Lab
+      selector:
+        text:
+    material:
+      example: PLA
+      selector:
+        text:
+    color:
+      example: Black
+      selector:
+        text:
+    query:
+      selector:
+        text:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: spoolbeacon
+
+list_manufacturers:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: spoolbeacon
+
+list_materials:
+  fields:
     config_entry_id:
       selector:
         config_entry:

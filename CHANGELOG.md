@@ -3,6 +3,39 @@
 All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
 (`sytxlabs/spoolbeacon:v<version>`).
 
+## [1.9.0] - 2026-12-10
+
+### Added
+- **Create products via the API**: `POST /api/v1/products`
+  - takes the same fields as the *New filament* form
+  - pass `manufacturer_id`, or `manufacturer_name` to create the manufacturer when it is unknown
+  - idempotent: an existing match is returned with `created: false`
+- **Second tag per spool**: new `secondary_rfid_uid` field, e.g. for NFC stickers
+  - `GET /api/v1/spools/by-rfid/{uid}` and Bambu AMS sync find spools by either tag
+  - tag ids are stored upper-case without separators
+- `PATCH /api/v1/spools/{id}` also changes `rfid_uid`, `secondary_rfid_uid`, `empty_weight_g`, `storage_location`,
+  `notes` and `status`.
+- `POST /api/v1/manufacturers` and `PATCH /api/v1/manufacturers/{id}` (default empty spool weight).
+- `GET /api/v1/materials`.
+- `GET /api/v1/products` filters: `manufacturer_id`, `manufacturer`, `material`, `color`, `q`.
+- Products in the API include `empty_spool_weight_g`, `filament_code`, `display_name` and `notes`.
+- Home Assistant:
+  - new services: `create_product`, `update_spool`, `list_products`, `list_manufacturers`, `list_materials`
+  - new events: `spoolbeacon_spool_created`, `spoolbeacon_spool_updated`, `spoolbeacon_product_created`
+  - new spool sensor attributes: `product_id` and `secondary_rfid_uid`
+  - `create_spool` takes `secondary_rfid_uid` and `notes`
+- More material suggestions in the filament form, e.g. PCTG, PPA-CF, PPS-CF, PAHT-CF, PET-CF, BVOH, ABS-GF, and
+  variants such as Marble, Glow, Dual-Color PLA.
+
+### Changed
+- OpenAPI spec version 1.3.0. Backup export/import includes `secondary_rfid_uid`.
+- Home Assistant: printer and spool devices link to the SpoolBeacon hub by device id on HA 2026.12 and later
+  (`via_device` is deprecated there).
+
+### Upgrade notes
+- Database migration `f7a8b9c0d1e2` runs automatically on container start.
+- `PATCH /api/v1/spools/{id}` no longer requires `remaining_g`. Existing calls that send it work as before.
+
 ## [1.8.0] - 2026-12-06
 
 ### Added

@@ -13,7 +13,7 @@ from .coordinator import SpoolBeaconCoordinator
 from .entity import SpoolBeaconEntity
 
 _SPOOL_ATTRS = (
-    "spool_code", "rfid_uid", "material", "manufacturer", "product_name", "color_name", "color_hex",
+    "spool_code", "product_id", "rfid_uid", "secondary_rfid_uid", "material", "manufacturer", "product_name", "color_name", "color_hex",
     "color_name_2", "color_hex_2", "storage_location", "status", "fill_percent",
     "empty_weight_g", "below_min", "last_weight_update_at", "last_weight_update_source",
 )

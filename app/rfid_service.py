@@ -1,7 +1,7 @@
 """Sync RFID-tagged spools reported by a printer slot (currently Bambu Lab AMS data)."""
 import re
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_
 
 from app.models.filament import FilamentProduct, Manufacturer
 from app.models.printer import PrinterSlot
@@ -12,12 +12,30 @@ BAMBU_MANUFACTURER = "Bambu Lab"
 _HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$")
 
 
+_UID_SEPARATORS = re.compile(r"[\s:\-]")
+
+
 def normalize_rfid(uid) -> str | None:
-    """Uppercase id, or None for spools without RFID (empty or all zeros)."""
-    uid = str(uid or "").strip().upper()
+    """Uppercase id without separators, or None for spools without RFID (empty or all zeros)."""
+    uid = _UID_SEPARATORS.sub("", str(uid or "")).upper()
     if not uid or set(uid) <= {"0"}:
         return None
     return uid[:64]
+
+
+def rfid_match(uid: str):
+    """WHERE clause matching a spool by its primary or secondary tag."""
+    return or_(Spool.rfid_uid == uid, Spool.secondary_rfid_uid == uid)
+
+
+async def rfid_owner(session, uid: str | None, exclude_spool_id: int | None = None) -> int | None:
+    """Id of another spool already carrying this tag (in either field)."""
+    if not uid:
+        return None
+    q = select(Spool.id).where(rfid_match(uid))
+    if exclude_spool_id is not None:
+        q = q.where(Spool.id != exclude_spool_id)
+    return await session.scalar(q.limit(1))
 
 
 def parse_color(color) -> str | None:
@@ -122,7 +140,7 @@ async def sync_bambu_slot(session, slot: PrinterSlot, data: dict, auto_create: b
         return {"action": "ignored", "reason": "no RFID spool id (third-party spool)", "created": False}
 
     estimate = estimate_remaining(data.get("tray_weight"), data.get("remain"))
-    spool = await session.scalar(select(Spool).where(Spool.rfid_uid == uid))
+    spool = await session.scalar(select(Spool).where(rfid_match(uid)))
     result: dict = {"created": False, "product_created": False}
 
     if spool is None:

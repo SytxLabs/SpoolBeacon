@@ -80,6 +80,15 @@
         "failed": "Failed",
         "cancelled": "Cancelled"
       }
+    },
+    "spool_status": {
+      "options": {
+        "new": "New",
+        "opened": "Opened",
+        "almost_empty": "Almost empty",
+        "empty": "Empty",
+        "archived": "Archived"
+      }
     }
   },
   "services": {
@@ -293,6 +302,176 @@
           "name": "Storage location",
           "description": "Optional storage location."
         },
+        "secondary_rfid_uid": {
+          "name": "Additional tag ID",
+          "description": "Second tag on the spool, e.g. an NFC sticker UID."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Optional notes."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
+      }
+    },
+    "update_spool": {
+      "name": "Update spool",
+      "description": "Change weight, tags, empty spool weight, storage location, notes or status of a spool. Empty text clears a field.",
+      "fields": {
+        "spool_id": {
+          "name": "Spool ID",
+          "description": "SpoolBeacon spool ID."
+        },
+        "remaining_weight_g": {
+          "name": "Remaining weight",
+          "description": "Net remaining filament weight."
+        },
+        "empty_weight_g": {
+          "name": "Empty spool weight",
+          "description": "Tare for this spool."
+        },
+        "rfid_uid": {
+          "name": "RFID spool ID",
+          "description": "Vendor RFID id, e.g. the Bambu Lab tray_uuid."
+        },
+        "secondary_rfid_uid": {
+          "name": "Additional tag ID",
+          "description": "Second tag on the spool, e.g. an NFC sticker UID."
+        },
+        "storage_location": {
+          "name": "Storage location",
+          "description": "Where the spool is stored."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Free text."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Spool status."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
+      }
+    },
+    "create_product": {
+      "name": "Create product",
+      "description": "Create a filament product. An unknown manufacturer name creates the manufacturer. Returns the existing product if it already exists.",
+      "fields": {
+        "manufacturer_id": {
+          "name": "Manufacturer ID",
+          "description": "Existing manufacturer. Use this or the manufacturer name."
+        },
+        "manufacturer_name": {
+          "name": "Manufacturer name",
+          "description": "Created when it does not exist yet."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Product line, e.g. PLA Basic."
+        },
+        "material": {
+          "name": "Material",
+          "description": "e.g. PLA, PETG, PPA-CF. Use list_materials for suggestions."
+        },
+        "color_name": {
+          "name": "Color name",
+          "description": "e.g. Brown."
+        },
+        "color_hex": {
+          "name": "Color",
+          "description": "Hex color, e.g. #6B4226."
+        },
+        "dual_color": {
+          "name": "Dual color",
+          "description": "Product has a second color."
+        },
+        "color_name_2": {
+          "name": "Second color name",
+          "description": "Only for dual-color filaments."
+        },
+        "color_hex_2": {
+          "name": "Second color",
+          "description": "Hex color of the second color."
+        },
+        "diameter_mm": {
+          "name": "Diameter",
+          "description": "Filament diameter."
+        },
+        "nominal_weight_g": {
+          "name": "Nominal weight",
+          "description": "Net filament weight of a full spool."
+        },
+        "empty_spool_weight_g": {
+          "name": "Empty spool weight",
+          "description": "Tare for this product."
+        },
+        "manufacturer_empty_spool_weight_g": {
+          "name": "Manufacturer empty spool weight",
+          "description": "Default tare, only used when the manufacturer is created."
+        },
+        "filament_code": {
+          "name": "Vendor filament code",
+          "description": "e.g. Bambu Lab GFA00."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Free text."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
+      }
+    },
+    "list_products": {
+      "name": "List products",
+      "description": "Return all products, optionally filtered.",
+      "fields": {
+        "manufacturer_id": {
+          "name": "Manufacturer ID",
+          "description": "Only products of this manufacturer."
+        },
+        "manufacturer": {
+          "name": "Manufacturer name",
+          "description": "Only products of this manufacturer (exact name)."
+        },
+        "material": {
+          "name": "Material",
+          "description": "Exact material, e.g. PLA."
+        },
+        "color": {
+          "name": "Color",
+          "description": "Part of the color name, or a hex color like #000000."
+        },
+        "query": {
+          "name": "Name contains",
+          "description": "Part of the product name."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
+      }
+    },
+    "list_manufacturers": {
+      "name": "List manufacturers",
+      "description": "Return all manufacturers with their empty spool weight.",
+      "fields": {
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
+      }
+    },
+    "list_materials": {
+      "name": "List materials",
+      "description": "Return suggested materials and variants plus every material already in use.",
+      "fields": {
         "config_entry_id": {
           "name": "SpoolBeacon instance",
           "description": "Only needed with several instances."

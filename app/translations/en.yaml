@@ -881,4 +881,6 @@ rfid:
   uid_hint: Vendor RFID id, e.g. the Bambu Lab tray_uuid. Lets a printer slot recognise this spool automatically.
   filament_code_label: Vendor filament code
   filament_code_hint: Code reported by RFID tags, e.g. Bambu Lab GFA00 for PLA Basic. Used to match RFID spools to this product.
+  secondary_uid_label: Additional tag ID
+  secondary_uid_hint: Second tag on the same spool, e.g. an NFC sticker UID. Separators like ':' are removed.
   validation_duplicate: Another spool already uses RFID id {rfid}.

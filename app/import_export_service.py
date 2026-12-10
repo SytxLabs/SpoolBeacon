@@ -14,6 +14,7 @@ from app.models.purchase import Purchase, PurchaseLine
 from app.models.shoplink import ShopLink
 from app.models.shop_rule import ShopRule
 from app.models.spool import Spool, SpoolStatus, StorageStatus
+from app.rfid_service import normalize_rfid, rfid_owner
 
 
 def _product_key(p: FilamentProduct) -> dict:
@@ -29,6 +30,7 @@ def _spool_dict(s: Spool) -> dict:
     return {
         "spool_code": s.spool_code,
         "rfid_uid": s.rfid_uid,
+        "secondary_rfid_uid": s.secondary_rfid_uid,
         "status": s.status.value,
         "initial_weight_g": s.initial_weight_g,
         "remaining_weight_g": s.remaining_weight_g,
@@ -230,14 +232,18 @@ async def _upsert_spool(session, product_id: int, purchase_line_id: int | None, 
     )).scalar_one_or_none()
     if sp:
         return sp, False
-    rfid_uid = data.get("rfid_uid")
-    if rfid_uid and await session.scalar(select(Spool.id).where(Spool.rfid_uid == rfid_uid)):
-        rfid_uid = None  # already used by another spool; keep the import additive instead of failing
+    # Tags already used by another spool are dropped to keep the import additive instead of failing.
+    rfid_uid = normalize_rfid(data.get("rfid_uid"))
+    if await rfid_owner(session, rfid_uid):
+        rfid_uid = None
+    secondary_rfid_uid = normalize_rfid(data.get("secondary_rfid_uid"))
+    if secondary_rfid_uid == rfid_uid or await rfid_owner(session, secondary_rfid_uid):
+        secondary_rfid_uid = None
     sp = Spool(
         filament_product_id=product_id, purchase_line_id=purchase_line_id, spool_code=data["spool_code"],
         status=SpoolStatus(data.get("status", "new")), initial_weight_g=data["initial_weight_g"],
         remaining_weight_g=data["remaining_weight_g"], empty_weight_g=data.get("empty_weight_g"),
-        rfid_uid=rfid_uid,
+        rfid_uid=rfid_uid, secondary_rfid_uid=secondary_rfid_uid,
         storage_location=data.get("storage_location"),
         storage_status=StorageStatus(data.get("storage_status", "unknown")),
         opened_at=datetime.fromisoformat(data["opened_at"]) if data.get("opened_at") else None,

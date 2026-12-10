@@ -37,3 +37,13 @@ SERVICE_SCALE_READING = "scale_reading"
 SERVICE_ASSIGN_SCALE_READING = "assign_scale_reading"
 SERVICE_SYNC_BAMBU_SLOT = "sync_bambu_slot"
 SERVICE_CREATE_SPOOL = "create_spool"
+SERVICE_UPDATE_SPOOL = "update_spool"
+SERVICE_CREATE_PRODUCT = "create_product"
+SERVICE_LIST_PRODUCTS = "list_products"
+SERVICE_LIST_MANUFACTURERS = "list_manufacturers"
+SERVICE_LIST_MATERIALS = "list_materials"
+
+# Bus events; event data carries the spool or product as returned by the API plus config_entry_id.
+EVENT_SPOOL_CREATED = f"{DOMAIN}_spool_created"
+EVENT_SPOOL_UPDATED = f"{DOMAIN}_spool_updated"
+EVENT_PRODUCT_CREATED = f"{DOMAIN}_product_created"

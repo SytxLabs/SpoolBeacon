@@ -8,6 +8,9 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
 from .coordinator import SpoolBeaconCoordinator
 
+# HA 2026.12+ links child devices by registry id; `via_device` is removed in 2027.8.
+_HAS_VIA_DEVICE_ID = "via_device_id" in getattr(DeviceInfo, "__dataclass_fields__", {})
+
 
 class SpoolBeaconEntity(CoordinatorEntity[SpoolBeaconCoordinator]):
     _attr_has_entity_name = True
@@ -24,12 +27,17 @@ class SpoolBeaconEntity(CoordinatorEntity[SpoolBeaconCoordinator]):
             configuration_url=self.coordinator.config_entry.data[CONF_URL],
         )
 
+    def _parent(self) -> dict:
+        if _HAS_VIA_DEVICE_ID and self.coordinator.hub_device_id:
+            return {"via_device_id": self.coordinator.hub_device_id}
+        return {"via_device": (DOMAIN, self._entry_id)}
+
     def printer_device(self, printer: dict) -> DeviceInfo:
         return DeviceInfo(
             identifiers={(DOMAIN, f"{self._entry_id}_printer_{printer['id']}")},
             name=printer["name"],
             model=printer.get("model"),
-            via_device=(DOMAIN, self._entry_id),
+            **self._parent(),
         )
 
     def spool_device(self, spool: dict) -> DeviceInfo:
@@ -39,5 +47,5 @@ class SpoolBeaconEntity(CoordinatorEntity[SpoolBeaconCoordinator]):
             manufacturer=spool.get("manufacturer"),
             model=spool.get("material"),
             serial_number=spool.get("spool_code"),
-            via_device=(DOMAIN, self._entry_id),
+            **self._parent(),
         )

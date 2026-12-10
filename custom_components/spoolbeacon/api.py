@@ -21,12 +21,15 @@ class SpoolBeaconApi:
         self._base = url.rstrip("/") + "/api/v1"
         self._headers = {"Authorization": f"Bearer {api_key}"}
 
-    async def _request(self, method: str, path: str, payload: dict | None = None) -> Any:
+    async def _request(
+        self, method: str, path: str, payload: dict | None = None, params: dict | None = None
+    ) -> Any:
         try:
             async with self._session.request(
                 method,
                 self._base + path,
                 json=payload,
+                params=params,
                 headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=15),
             ) as resp:
@@ -80,3 +83,18 @@ class SpoolBeaconApi:
 
     async def report_usage(self, printer_id: int, report: dict) -> dict:
         return await self._request("POST", f"/printers/{printer_id}/usage", report)
+
+    async def update_spool(self, spool_id: int, changes: dict) -> dict:
+        return await self._request("PATCH", f"/spools/{spool_id}", changes)
+
+    async def create_product(self, payload: dict) -> dict:
+        return await self._request("POST", "/products", payload)
+
+    async def list_products(self, filters: dict) -> list[dict]:
+        return await self._request("GET", "/products", params=filters or None)
+
+    async def list_manufacturers(self) -> list[dict]:
+        return await self._request("GET", "/manufacturers")
+
+    async def list_materials(self) -> dict:
+        return await self._request("GET", "/materials")

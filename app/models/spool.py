@@ -32,6 +32,8 @@ class Spool(Base):
     spool_code = Column(String(64), unique=True, nullable=False, index=True)
     # Vendor RFID spool identifier, e.g. Bambu Lab tray_uuid (same on both tags of a spool).
     rfid_uid = Column(String(64), unique=True, nullable=True, index=True)
+    # Additional tag on the same spool, e.g. a user-applied NFC sticker (7-byte UID).
+    secondary_rfid_uid = Column(String(64), unique=True, nullable=True, index=True)
     status = Column(SAEnum(SpoolStatus), nullable=False, default=SpoolStatus.new)
     initial_weight_g = Column(Float, nullable=False)
     remaining_weight_g = Column(Float, nullable=False)

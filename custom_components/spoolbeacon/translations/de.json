@@ -80,6 +80,15 @@
         "failed": "Fehlgeschlagen",
         "cancelled": "Abgebrochen"
       }
+    },
+    "spool_status": {
+      "options": {
+        "new": "Neu",
+        "opened": "Geöffnet",
+        "almost_empty": "Fast leer",
+        "empty": "Leer",
+        "archived": "Archiviert"
+      }
     }
   },
   "services": {
@@ -293,6 +302,176 @@
           "name": "Lagerort",
           "description": "Optionaler Lagerort."
         },
+        "secondary_rfid_uid": {
+          "name": "Zusätzliche Tag-ID",
+          "description": "Zweiter Tag an der Spule, z. B. UID eines NFC-Aufklebers."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Optionale Notizen."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
+      }
+    },
+    "update_spool": {
+      "name": "Spule ändern",
+      "description": "Gewicht, Tags, Leerspulengewicht, Lagerort, Notizen oder Status einer Spule ändern. Leerer Text löscht ein Feld.",
+      "fields": {
+        "spool_id": {
+          "name": "Spulen-ID",
+          "description": "SpoolBeacon-Spulen-ID."
+        },
+        "remaining_weight_g": {
+          "name": "Restgewicht",
+          "description": "Netto-Restgewicht des Filaments."
+        },
+        "empty_weight_g": {
+          "name": "Leerspulengewicht",
+          "description": "Tara für diese Spule."
+        },
+        "rfid_uid": {
+          "name": "RFID-Spulen-ID",
+          "description": "RFID-Kennung des Herstellers, z. B. Bambu Lab tray_uuid."
+        },
+        "secondary_rfid_uid": {
+          "name": "Zusätzliche Tag-ID",
+          "description": "Zweiter Tag an der Spule, z. B. UID eines NFC-Aufklebers."
+        },
+        "storage_location": {
+          "name": "Lagerort",
+          "description": "Wo die Spule liegt."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Freitext."
+        },
+        "status": {
+          "name": "Status",
+          "description": "Spulenstatus."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
+      }
+    },
+    "create_product": {
+      "name": "Produkt anlegen",
+      "description": "Filament-Produkt anlegen. Ein unbekannter Herstellername legt den Hersteller an. Gibt es das Produkt schon, wird es zurückgegeben.",
+      "fields": {
+        "manufacturer_id": {
+          "name": "Hersteller-ID",
+          "description": "Vorhandener Hersteller. Alternativ Herstellername."
+        },
+        "manufacturer_name": {
+          "name": "Herstellername",
+          "description": "Wird angelegt, wenn es ihn noch nicht gibt."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Produktlinie, z. B. PLA Basic."
+        },
+        "material": {
+          "name": "Material",
+          "description": "z. B. PLA, PETG, PPA-CF. Vorschläge über list_materials."
+        },
+        "color_name": {
+          "name": "Farbname",
+          "description": "z. B. Braun."
+        },
+        "color_hex": {
+          "name": "Farbe",
+          "description": "Hex-Farbe, z. B. #6B4226."
+        },
+        "dual_color": {
+          "name": "Zweifarbig",
+          "description": "Produkt hat eine zweite Farbe."
+        },
+        "color_name_2": {
+          "name": "Zweiter Farbname",
+          "description": "Nur bei zweifarbigem Filament."
+        },
+        "color_hex_2": {
+          "name": "Zweite Farbe",
+          "description": "Hex-Farbe der zweiten Farbe."
+        },
+        "diameter_mm": {
+          "name": "Durchmesser",
+          "description": "Filamentdurchmesser."
+        },
+        "nominal_weight_g": {
+          "name": "Nenngewicht",
+          "description": "Netto-Filamentgewicht einer vollen Spule."
+        },
+        "empty_spool_weight_g": {
+          "name": "Leerspulengewicht",
+          "description": "Tara für dieses Produkt."
+        },
+        "manufacturer_empty_spool_weight_g": {
+          "name": "Leerspulengewicht des Herstellers",
+          "description": "Standard-Tara, nur beim Anlegen des Herstellers."
+        },
+        "filament_code": {
+          "name": "Filament-Code des Herstellers",
+          "description": "z. B. Bambu Lab GFA00."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Freitext."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
+      }
+    },
+    "list_products": {
+      "name": "Produkte auflisten",
+      "description": "Alle Produkte zurückgeben, optional gefiltert.",
+      "fields": {
+        "manufacturer_id": {
+          "name": "Hersteller-ID",
+          "description": "Nur Produkte dieses Herstellers."
+        },
+        "manufacturer": {
+          "name": "Herstellername",
+          "description": "Nur Produkte dieses Herstellers (exakter Name)."
+        },
+        "material": {
+          "name": "Material",
+          "description": "Exaktes Material, z. B. PLA."
+        },
+        "color": {
+          "name": "Farbe",
+          "description": "Teil des Farbnamens oder Hex-Farbe wie #000000."
+        },
+        "query": {
+          "name": "Name enthält",
+          "description": "Teil des Produktnamens."
+        },
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
+      }
+    },
+    "list_manufacturers": {
+      "name": "Hersteller auflisten",
+      "description": "Alle Hersteller mit Leerspulengewicht zurückgeben.",
+      "fields": {
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
+      }
+    },
+    "list_materials": {
+      "name": "Materialien auflisten",
+      "description": "Vorgeschlagene Materialien und Sorten sowie alle bereits genutzten Materialien.",
+      "fields": {
         "config_entry_id": {
           "name": "SpoolBeacon-Instanz",
           "description": "Nur bei mehreren Instanzen nötig."
