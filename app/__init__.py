@@ -76,9 +76,9 @@ def create_app(config_class=Config) -> Quart:
         from quart_auth import current_user, logout_user
         from quart import flash
         if not await current_user.is_authenticated:
-            return
+            return None
         if request.endpoint in ("auth.login", "auth.setup", "auth.logout", "health.health", "static"):
-            return
+            return None
         from app.models.user import User
         from app.database import get_db
         async with get_db() as session:
@@ -87,6 +87,7 @@ def create_app(config_class=Config) -> Quart:
             logout_user()
             await flash(t("auth.account_deactivated"), "error")
             return redirect(url_for("auth.login"))
+        return None
 
     @app.before_request
     async def csrf_protect():
