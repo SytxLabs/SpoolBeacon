@@ -220,7 +220,7 @@
 
     <div class="flex items-center gap-3">
         <button type="submit" class="btn-primary">
-            {% if editing %}{{ t('inventory.purchase_form.save_changes') }}{% else %}{{ t('inventory.purchase_form.save_and_create_spools') }}{% endif %}
+            {% if editing %}{{ t('inventory.purchase_form.save_changes') }}{% elif stock_spools %}{{ t('inventory.purchase_form.save_purchase') }}{% else %}{{ t('inventory.purchase_form.save_and_create_spools') }}{% endif %}
         </button>
         <a href="/inventory/{{ product.id }}" class="btn-ghost">{{ t('common.cancel') }}</a>
     </div>

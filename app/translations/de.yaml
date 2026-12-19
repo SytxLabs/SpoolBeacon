@@ -429,6 +429,7 @@ inventory:
     line_notes_placeholder: z. B. Farbe weicht leicht vom Foto ab …
     save_changes: Änderungen speichern
     save_and_create_spools: Kauf speichern & Spulen erstellen
+    save_purchase: Kauf speichern
     link_spools_title: Vorhandene Spulen
     link_spools_hint: Hake Spulen an, die du schon im Lager hast, um sie diesem Kauf zuzuordnen. Sie erhalten seinen Preis, und nur die restliche Menge wird als neue Spulen angelegt.
     link_spools_hint_edit: Angehakte Spulen gehören zu diesem Kauf und erhalten seinen Preis. Haken entfernen löst eine Spule, Lager-Spule anhaken ordnet sie zu.

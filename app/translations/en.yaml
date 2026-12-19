@@ -429,6 +429,7 @@ inventory:
     line_notes_placeholder: e.g. color slightly different from photo …
     save_changes: Save Changes
     save_and_create_spools: Save Purchase & Create Spools
+    save_purchase: Save Purchase
     link_spools_title: Existing Spools
     link_spools_hint: Tick spools you already have in stock to assign them to this purchase. They get its price, and only the rest of the quantity is created as new spools.
     link_spools_hint_edit: Ticked spools belong to this purchase and get its price. Untick a spool to detach it, tick a stock spool to attach it.

@@ -16,6 +16,7 @@ All notable changes to SpoolBeacon. Versions match the git tags and the Docker i
   - Jobs return `total_cost` and `currency`.
   - The print board shows the costs.
 - **Assign existing spools to a purchase**:
+  - With stock spools listed, the button reads *Save Purchase* instead of *Save Purchase & Create Spools*.
   - The purchase form lists stock spools of the product (no purchase yet, not archived). Ticked spools get the
     purchase's price, and only the rest of the quantity is created as new spools.
   - The edit form attaches and detaches spools.
