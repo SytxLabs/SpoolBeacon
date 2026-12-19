@@ -43,6 +43,9 @@
       },
       "material_total": {
         "name": "Gesamt {material}"
+      },
+      "stock_value": {
+        "name": "Lagerwert {currency}"
       }
     },
     "select": {
@@ -352,6 +355,10 @@
           "name": "Status",
           "description": "Spulenstatus."
         },
+        "purchase_line_id": {
+          "name": "Einkaufsposition-ID",
+          "description": "Ordnet die Spule dieser Einkaufsposition zu, damit sie deren Preis erhält. Leer löst die Zuordnung."
+        },
         "config_entry_id": {
           "name": "SpoolBeacon-Instanz",
           "description": "Nur bei mehreren Instanzen nötig."
@@ -472,6 +479,68 @@
       "name": "Materialien auflisten",
       "description": "Vorgeschlagene Materialien und Sorten sowie alle bereits genutzten Materialien.",
       "fields": {
+        "config_entry_id": {
+          "name": "SpoolBeacon-Instanz",
+          "description": "Nur bei mehreren Instanzen nötig."
+        }
+      }
+    },
+    "create_purchase": {
+      "name": "Einkauf anlegen",
+      "description": "Erfasst einen Einkauf eines Produkts. Spulen aus Spulen-IDs werden ihm zugeordnet und erhalten seinen Preis; nur die restliche Menge wird als neue Spulen angelegt.",
+      "fields": {
+        "product_id": {
+          "name": "Produkt-ID",
+          "description": "SpoolBeacon-Produkt-ID."
+        },
+        "unit_price": {
+          "name": "Stückpreis",
+          "description": "Preis pro Spule."
+        },
+        "quantity": {
+          "name": "Menge",
+          "description": "Anzahl gekaufter Spulen."
+        },
+        "spool_ids": {
+          "name": "Spulen-IDs",
+          "description": "Vorhandene Lager-Spulen dieses Produkts, die zugeordnet werden, z. B. [12, 13]."
+        },
+        "create_spools": {
+          "name": "Fehlende Spulen anlegen",
+          "description": "Neue Spulen für die restliche Menge anlegen."
+        },
+        "spool_weight_g": {
+          "name": "Spulengewicht",
+          "description": "Netto-Filament pro Spule. Standard ist das Nenngewicht des Produkts."
+        },
+        "shop_name": {
+          "name": "Shop",
+          "description": "Wo du gekauft hast."
+        },
+        "purchase_date": {
+          "name": "Kaufdatum",
+          "description": "Standard ist heute."
+        },
+        "order_number": {
+          "name": "Bestellnummer",
+          "description": "Optional."
+        },
+        "shipping_price": {
+          "name": "Versand",
+          "description": "Optionale Versandkosten der Bestellung."
+        },
+        "currency": {
+          "name": "Währung",
+          "description": "Standard ist EUR."
+        },
+        "lot_number": {
+          "name": "Charge",
+          "description": "Optional."
+        },
+        "notes": {
+          "name": "Notizen",
+          "description": "Freitext."
+        },
         "config_entry_id": {
           "name": "SpoolBeacon-Instanz",
           "description": "Nur bei mehreren Instanzen nötig."

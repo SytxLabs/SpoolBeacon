@@ -51,7 +51,7 @@ Track spools, purchases and shop prices — get notified when a filament hits yo
 | **Inventory**        | Filaments by manufacturer, material, color and diameter — including dual-color/co-extruded filaments. Spools track remaining weight, fill %, storage location and status.     |
 | **Print Board**      | Kanban board (Planned → Printing → Done) for print jobs — name, notes, filament lines, links to Printables/MakerWorld/Thingiverse or STL/3MF upload with in-browser 3D preview. Filament is only deducted when a job is marked Done, and spool status auto-updates (opened → almost empty → empty). |
 | **Manufacturers**    | Dedicated manufacturer pages listing every product from that brand.                                                                                                           |
-| **Purchase history** | Price per spool, lot number, currency — spools are auto-created on purchase.                                                                                                  |
+| **Purchase history** | Price per spool, lot number, currency — spools are auto-created on purchase, or existing stock spools are assigned.                                                                                                  |
 | **Price monitoring** | Shop links with manual prices and automated scraping via ShopRules or built-in adapters.                                                                                      |
 | **Price alerts**     | Alert when price ≤ target (absolute or per kg) — Discord and SMTP notifications.                                                                                              |
 | **Spool labels**     | Printable QR-code labels per spool for physical tagging.                                                                                                                      |
@@ -276,7 +276,9 @@ Authorization: Bearer <your-token>
 | GET    | `/api/v1/products/{id}`      | Product detail including all spools                                            |
 | GET    | `/api/v1/spools`             | List spools — filter with `?status=new\|opened\|almost_empty\|empty\|archived` |
 | GET    | `/api/v1/spools/{id}`        | Single spool                                                                   |
-| PATCH  | `/api/v1/spools/{id}`        | Update `remaining_g`, `rfid_uid`, `secondary_rfid_uid`, `empty_weight_g`, `storage_location`, `notes`, `status` |
+| PATCH  | `/api/v1/spools/{id}`        | Update `remaining_g`, `rfid_uid`, `secondary_rfid_uid`, `empty_weight_g`, `storage_location`, `notes`, `status`, `purchase_line_id` |
+| GET    | `/api/v1/purchases`          | Purchases with lines and assigned spool ids (`?product_id=`)                   |
+| POST   | `/api/v1/purchases`          | Record a purchase; `spool_ids` assigns stock spools, the rest is created       |
 | GET    | `/api/v1/prints`             | Paginated print jobs (`?page=`, `?per_page=` max 100)                          |
 | POST   | `/api/v1/prints`             | Plan a new print job (status `planned`, no weight deducted yet)                |
 | PATCH  | `/api/v1/prints/{id}/status` | Move a job between `planned`/`printing`/`done`                                 |

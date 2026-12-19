@@ -25,7 +25,7 @@ from app.price_check_service import check_price
 from app.settings_service import get_all as get_settings
 from app.rfid_service import normalize_rfid, rfid_owner
 from app.spool_service import parse_optional_weight
-from app.code_template import generate_code, SPOOL_DEFAULT_TEMPLATE
+from app.purchase_service import create_line_spools, line_spool_count, resolve_link_ids, stock_spools
 
 inventory_bp = Blueprint("inventory", __name__, url_prefix="/inventory")
 
@@ -515,36 +515,13 @@ async def create_spools_from_line(line_id: int):
         if not line:
             abort(404)
 
-        existing_count = await session.scalar(
-            select(func.count(Spool.id)).where(Spool.filament_product_id == line.filament_product_id)
-        ) or 0
-
-        to_create = line.quantity - existing_count
+        to_create = line.quantity - await line_spool_count(session, line_id)
         product_id_out = line.filament_product_id
 
         if to_create <= 0:
             await flash(t("inventory.flash.spools_already_exist"), "info")
         else:
-            settings = await get_settings(session)
-            template = settings.get("spool.code_template", SPOOL_DEFAULT_TEMPLATE)
-            now = datetime.datetime.utcnow()
-            for i in range(to_create):
-                code = generate_code(
-                    template,
-                    product_id=line.filament_product_id,
-                    line_id=line_id,
-                    seq=existing_count + i + 1,
-                    now=now,
-                )
-                session.add(Spool(
-                    filament_product_id=line.filament_product_id,
-                    purchase_line_id=line_id,
-                    spool_code=code,
-                    status=SpoolStatus.new,
-                    initial_weight_g=float(line.spool_weight_g),
-                    remaining_weight_g=float(line.spool_weight_g),
-                    storage_status=StorageStatus.unknown,
-                ))
+            await create_line_spools(session, line, to_create)
             await flash(t("inventory.flash.spools_created", count=to_create), "success")
 
     return redirect(url_for("inventory.detail", product_id=product_id_out))
@@ -573,6 +550,20 @@ def _validate_purchase_form(form) -> str | None:
     return None
 
 
+def _selected_ids(form) -> set[int]:
+    return {int(v) for v in form.getlist("link_spool_id") if v.isdigit()}
+
+
+async def _link_selection(session, form, product_id: int, quantity: int, line_id: int | None = None):
+    """Spools ticked in the purchase form, or a translated error message."""
+    selected = await resolve_link_ids(session, product_id, _selected_ids(form), line_id)
+    if selected is None:
+        return t("inventory.validation.link_spool_invalid")
+    if len(selected) > quantity:
+        return t("inventory.validation.link_spool_too_many", quantity=quantity)
+    return selected
+
+
 @inventory_bp.route("/<int:product_id>/purchase/new", methods=["GET", "POST"])
 @login_required
 @write_required
@@ -582,16 +573,24 @@ async def purchase_new(product_id: int):
         if not product:
             abort(404)
 
+        candidates = await stock_spools(session, product_id)
         if request.method == "GET":
             return await render_template(
                 "inventory/purchase_form.html",
                 product=product,
                 form_data=None,
                 default_weight=product.nominal_weight_g,
+                stock_spools=candidates,
+                linked_ids=set(),
             )
 
         form = await request.form
         error = _validate_purchase_form(form)
+        link_spools = None
+        if not error:
+            link_spools = await _link_selection(session, form, product_id, int(form.get("quantity")))
+            if isinstance(link_spools, str):
+                error = link_spools
         if error:
             await flash(error, "error")
             return await render_template(
@@ -599,6 +598,8 @@ async def purchase_new(product_id: int):
                 product=product,
                 form_data=form,
                 default_weight=product.nominal_weight_g,
+                stock_spools=candidates,
+                linked_ids=_selected_ids(form),
             )
 
         currency = form.get("currency", "EUR").strip() or "EUR"
@@ -629,31 +630,14 @@ async def purchase_new(product_id: int):
         session.add(line)
         await session.flush()
 
-        settings = await get_settings(session)
-        template = settings.get("spool.code_template", SPOOL_DEFAULT_TEMPLATE)
-        now = datetime.datetime.utcnow()
-        existing_for_seq = await session.scalar(
-            select(func.count(Spool.id)).where(Spool.filament_product_id == product_id)
-        ) or 0
-        for i in range(quantity):
-            code = generate_code(
-                template,
-                product_id=product_id,
-                line_id=line.id,
-                seq=existing_for_seq + i + 1,
-                now=now,
-            )
-            session.add(Spool(
-                filament_product_id=product_id,
-                purchase_line_id=line.id,
-                spool_code=code,
-                status=SpoolStatus.new,
-                initial_weight_g=float(spool_weight),
-                remaining_weight_g=float(spool_weight),
-                storage_status=StorageStatus.unknown,
-            ))
+        for spool in link_spools:
+            spool.purchase_line_id = line.id
+        created = await create_line_spools(session, line, quantity - len(link_spools))
 
-    await flash(t("inventory.flash.purchase_saved", count=quantity), "success")
+    if link_spools:
+        await flash(t("inventory.flash.purchase_saved_linked", linked=len(link_spools), count=len(created)), "success")
+    else:
+        await flash(t("inventory.flash.purchase_saved", count=len(created)), "success")
     return redirect(url_for("inventory.detail", product_id=product_id))
 
 
@@ -711,6 +695,7 @@ async def purchase_edit(product_id: int, line_id: int):
 
         product = await session.get(FilamentProduct, product_id)
         spools_of_line = line.spools  # already loaded
+        candidates = await stock_spools(session, product_id, line_id)
 
         spool_count = len(spools_of_line)
         all_unused = spool_count > 0 and all(
@@ -747,10 +732,18 @@ async def purchase_edit(product_id: int, line_id: int):
                 can_edit_quantity=can_edit_quantity,
                 can_edit_weight=can_edit_weight,
                 spool_count=spool_count,
+                stock_spools=candidates,
+                linked_ids={sp.id for sp in spools_of_line},
             )
 
         form = await request.form
         error = _validate_purchase_edit_form(form, can_edit_quantity, can_edit_weight)
+        link_spools = None
+        if not error and form.get("link_spools_shown"):
+            quantity = int(form.get("quantity", line.quantity)) if can_edit_quantity else line.quantity
+            link_spools = await _link_selection(session, form, product_id, quantity, line_id)
+            if isinstance(link_spools, str):
+                error = link_spools
         if error:
             await flash(error, "error")
             return await render_template(
@@ -763,6 +756,8 @@ async def purchase_edit(product_id: int, line_id: int):
                 can_edit_quantity=can_edit_quantity,
                 can_edit_weight=can_edit_weight,
                 spool_count=spool_count,
+                stock_spools=candidates,
+                linked_ids=_selected_ids(form),
             )
 
         currency = form.get("currency", line.purchase.currency).strip() or line.purchase.currency
@@ -793,6 +788,11 @@ async def purchase_edit(product_id: int, line_id: int):
                     if s.status == SpoolStatus.new and s.remaining_weight_g == s.initial_weight_g:
                         s.initial_weight_g = float(new_weight)
                         s.remaining_weight_g = float(new_weight)
+
+        if link_spools is not None:
+            keep = {sp.id for sp in link_spools}
+            for sp in candidates:
+                sp.purchase_line_id = line.id if sp.id in keep else None
 
     return redirect(url_for("inventory.detail", product_id=product_id))
 

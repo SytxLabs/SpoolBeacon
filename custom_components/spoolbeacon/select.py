@@ -1,6 +1,8 @@
 """One select per printer slot: which spool is loaded there."""
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -73,6 +75,15 @@ class SlotSelect(SpoolBeaconEntity, SelectEntity):
             return EMPTY_SLOT_OPTION
         # Archived spools are not in the active list; fall back to their code.
         return self.coordinator.data.spool_label(slot["spool_id"]) or slot["spool_code"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        slot = self._slot
+        spool = self.coordinator.data.spools.get(slot["spool_id"]) if slot and slot["spool_id"] else None
+        return {"spool_id": slot["spool_id"] if slot else None} | {
+            k: spool.get(k) if spool else None
+            for k in ("material", "color_hex", "remaining_weight_g", "price_per_kg", "currency")
+        }
 
     async def async_select_option(self, option: str) -> None:
         spool_id = None

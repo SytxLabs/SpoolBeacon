@@ -429,6 +429,9 @@ inventory:
     line_notes_placeholder: z. B. Farbe weicht leicht vom Foto ab …
     save_changes: Änderungen speichern
     save_and_create_spools: Kauf speichern & Spulen erstellen
+    link_spools_title: Vorhandene Spulen
+    link_spools_hint: Hake Spulen an, die du schon im Lager hast, um sie diesem Kauf zuzuordnen. Sie erhalten seinen Preis, und nur die restliche Menge wird als neue Spulen angelegt.
+    link_spools_hint_edit: Angehakte Spulen gehören zu diesem Kauf und erhalten seinen Preis. Haken entfernen löst eine Spule, Lager-Spule anhaken ordnet sie zu.
   shoplink_form:
     title_edit: Shop-Link bearbeiten
     title_new: Shop-Link hinzufügen
@@ -492,6 +495,7 @@ inventory:
     spools_already_exist: Alle Spulen für diese Kaufposition existieren bereits.
     spools_created: '{count} Spule(n) erstellt.'
     purchase_saved: Kauf gespeichert. {count} Spule(n) erstellt.
+    purchase_saved_linked: Kauf gespeichert. {linked} vorhandene Spule(n) zugeordnet, {count} Spule(n) erstellt.
     duplicate_shoplink: 'Dieser Shop-Link existiert bereits: "{shop_name}" mit derselben URL.'
     no_shoprule_or_adapter: Keine aktive Shop-Regel für Domain "{domain}" und kein integrierter Adapter. Füge eine Regel hinzu oder aktiviere eine bestehende.
     price_captured: 'Preis erfasst: {price} {currency}'
@@ -504,6 +508,8 @@ inventory:
     quantity_min: Menge muss mindestens 1 sein.
     spool_weight_positive: Spulengewicht muss größer als 0 sein.
     invalid_number: Ungültige Zahl.
+    link_spool_invalid: Eine ausgewählte Spule kann diesem Kauf nicht mehr zugeordnet werden.
+    link_spool_too_many: Du kannst höchstens {quantity} Spule(n) zuordnen, die Kaufmenge.
     invalid_unit_price: Ungültiger Einzelpreis.
     invalid_quantity: Ungültige Menge.
     invalid_spool_weight: Ungültiges Spulengewicht.
@@ -568,6 +574,7 @@ prints:
     subtitle_other: '{count} Druckaufträge'
     log_button: + Neuer Druckauftrag
     delete_confirm: Diesen Druckauftrag löschen? Dies kann nicht rückgängig gemacht werden.
+    total_cost: "Gesamt:"
     empty: Noch keine Druckaufträge.
     log_first: Füge deinen ersten Druckauftrag hinzu →
     view_3d: 3D ansehen

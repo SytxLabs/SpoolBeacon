@@ -43,6 +43,9 @@
       },
       "material_total": {
         "name": "Total {material}"
+      },
+      "stock_value": {
+        "name": "Stock value {currency}"
       }
     },
     "select": {
@@ -352,6 +355,10 @@
           "name": "Status",
           "description": "Spool status."
         },
+        "purchase_line_id": {
+          "name": "Purchase line ID",
+          "description": "Assign the spool to this purchase line so it gets its price. Empty detaches it."
+        },
         "config_entry_id": {
           "name": "SpoolBeacon instance",
           "description": "Only needed with several instances."
@@ -472,6 +479,68 @@
       "name": "List materials",
       "description": "Return suggested materials and variants plus every material already in use.",
       "fields": {
+        "config_entry_id": {
+          "name": "SpoolBeacon instance",
+          "description": "Only needed with several instances."
+        }
+      }
+    },
+    "create_purchase": {
+      "name": "Create purchase",
+      "description": "Record a purchase of one product. Spools listed in Spool IDs are assigned to it and get its price; only the rest of the quantity is created as new spools.",
+      "fields": {
+        "product_id": {
+          "name": "Product ID",
+          "description": "SpoolBeacon product ID."
+        },
+        "unit_price": {
+          "name": "Unit price",
+          "description": "Price per spool."
+        },
+        "quantity": {
+          "name": "Quantity",
+          "description": "Number of spools bought."
+        },
+        "spool_ids": {
+          "name": "Spool IDs",
+          "description": "Existing stock spools of this product to assign, e.g. [12, 13]."
+        },
+        "create_spools": {
+          "name": "Create missing spools",
+          "description": "Create new spools for the rest of the quantity."
+        },
+        "spool_weight_g": {
+          "name": "Spool weight",
+          "description": "Net filament per spool. Defaults to the product's nominal weight."
+        },
+        "shop_name": {
+          "name": "Shop",
+          "description": "Where you bought it."
+        },
+        "purchase_date": {
+          "name": "Purchase date",
+          "description": "Defaults to today."
+        },
+        "order_number": {
+          "name": "Order number",
+          "description": "Optional."
+        },
+        "shipping_price": {
+          "name": "Shipping",
+          "description": "Optional shipping cost of the order."
+        },
+        "currency": {
+          "name": "Currency",
+          "description": "Defaults to EUR."
+        },
+        "lot_number": {
+          "name": "Lot / batch",
+          "description": "Optional."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Free text."
+        },
         "config_entry_id": {
           "name": "SpoolBeacon instance",
           "description": "Only needed with several instances."

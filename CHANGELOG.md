@@ -3,6 +3,42 @@
 All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
 (`sytxlabs/spoolbeacon:v<version>`).
 
+## [1.10.0] - 2026-12-19
+
+### Added
+- **Prices in Home Assistant and the API**: every spool has `purchase_price`, `price_per_kg`, `currency`,
+  `price_source` and `remaining_value`.
+  - The price comes from the spool's purchase line.
+  - A spool without a purchase uses the product's average price per kg (`price_source: product_average`).
+  - Shipping is not included.
+- **Cost per print**: print job lines store `cost` and `currency` when they are logged, through
+  `report_print_usage`, `POST /api/v1/prints` or the web form.
+  - Jobs return `total_cost` and `currency`.
+  - The print board shows the costs.
+- **Assign existing spools to a purchase**:
+  - The purchase form lists stock spools of the product (no purchase yet, not archived). Ticked spools get the
+    purchase's price, and only the rest of the quantity is created as new spools.
+  - The edit form attaches and detaches spools.
+- `GET /api/v1/purchases` and `POST /api/v1/purchases`. `spool_ids` assigns stock spools.
+- `PATCH /api/v1/spools/{id}` accepts `purchase_line_id`.
+- Home Assistant:
+  - new service `create_purchase`
+  - `update_spool` takes `purchase_line_id`
+  - new spool sensor attributes for prices
+  - new sensor *Stock value* per currency
+  - slot selects show the loaded spool's `price_per_kg`, so templates can estimate the cost of a running print
+
+### Fixed
+- *Create spools* on a purchase line counted all spools of the product instead of the spools of that line, so it
+  could create too few spools.
+
+### Changed
+- OpenAPI spec version 1.4.0.
+
+### Upgrade notes
+- Database migration `a8b9c0d1e2f3` runs automatically on container start.
+- Print jobs logged before this version have no cost.
+
 ## [1.9.0] - 2026-12-10
 
 ### Added

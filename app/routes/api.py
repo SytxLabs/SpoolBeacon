@@ -13,6 +13,7 @@ from app.models.api_key import ApiKey
 from app.models.filament import FilamentProduct, Manufacturer
 from app.models.print_job import PrintJob, PrintJobLine, PrintJobStatus
 from app.models.printer import Printer, PrinterSlot
+from app.models.purchase import Purchase, PurchaseLine
 from app.models.scale_reading import ScaleReading
 from app.models.spool import Spool, SpoolStatus
 from app.print_job_service import (
@@ -23,6 +24,8 @@ from app.spool_service import (
     apply_remaining, create_spool, effective_empty_weight, net_from_gross, unassign_spool_elsewhere,
 )
 from app.materials import KNOWN_MATERIALS
+from app.pricing import spool_price, spool_price_options, usage_cost
+from app.purchase_service import create_line_spools, resolve_link_ids
 from app.rfid_service import normalize_rfid, parse_color, rfid_match, rfid_owner, sync_bambu_slot
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -315,9 +318,7 @@ def _product_summary(p: FilamentProduct) -> dict:
 async def list_spools():
     status_filter = request.args.get("status")
     async with get_db() as session:
-        q = select(Spool).options(
-            selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer)
-        ).order_by(Spool.id)
+        q = _spool_query().order_by(Spool.id)
         if status_filter:
             try:
                 q = q.where(Spool.status == SpoolStatus[status_filter])
@@ -332,11 +333,7 @@ async def list_spools():
 @api_key_required
 async def get_spool(spool_id: int):
     async with get_db() as session:
-        spool = (await session.execute(
-            select(Spool)
-            .options(selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer))
-            .where(Spool.id == spool_id)
-        )).scalar_one_or_none()
+        spool = (await session.execute(_spool_query().where(Spool.id == spool_id))).scalar_one_or_none()
     if not spool:
         return await _json_error(404, "Spool not found")
     return jsonify(_spool_dict(spool))
@@ -344,6 +341,7 @@ async def get_spool(spool_id: int):
 
 _SPOOL_PATCH_FIELDS = (
     "remaining_g", "rfid_uid", "secondary_rfid_uid", "empty_weight_g", "storage_location", "notes", "status",
+    "purchase_line_id",
 )
 
 
@@ -376,28 +374,53 @@ async def patch_spool(spool_id: int):
         )).scalar_one_or_none()
         if not spool:
             return await _json_error(404, "Spool not found")
-        new_primary = tags.get("rfid_uid", spool.rfid_uid)
-        new_secondary = tags.get("secondary_rfid_uid", spool.secondary_rfid_uid)
-        if new_primary and new_primary == new_secondary:
-            return await _json_error(400, "'rfid_uid' and 'secondary_rfid_uid' must differ")
-        for uid in tags.values():
-            owner = await rfid_owner(session, uid, spool.id)
-            if owner:
-                return await _json_error(409, f"Tag {uid} is already used by spool {owner}")
+        error = await _check_tags(session, spool, tags)
+        if not error and "purchase_line_id" in data:
+            error = await _set_purchase_line(session, spool, data["purchase_line_id"])
+        if error:
+            return await _json_error(*error)
         for key, uid in tags.items():
             setattr(spool, key, uid)
         if "empty_weight_g" in data:
             spool.empty_weight_g = empty_weight
-        if "storage_location" in data:
-            spool.storage_location = _clean_str(data, "storage_location", 128)
-        if "notes" in data:
-            spool.notes = _clean_str(data, "notes", 10000)
+        for key, max_len in (("storage_location", 128), ("notes", 10000)):
+            if key in data:
+                setattr(spool, key, _clean_str(data, key, max_len))
         if remaining is not None:
             apply_remaining(spool, remaining, "api")
         if status is not None:
             spool.status = status
         await session.flush()
         return jsonify(_spool_dict(spool))
+
+
+async def _check_tags(session, spool: Spool, tags: dict) -> tuple[int, str] | None:
+    """Validate new tag ids for a spool; returns (status, message) on error."""
+    new_primary = tags.get("rfid_uid", spool.rfid_uid)
+    if new_primary and new_primary == tags.get("secondary_rfid_uid", spool.secondary_rfid_uid):
+        return 400, "'rfid_uid' and 'secondary_rfid_uid' must differ"
+    for uid in tags.values():
+        owner = await rfid_owner(session, uid, spool.id)
+        if owner:
+            return 409, f"Tag {uid} is already used by spool {owner}"
+    return None
+
+
+async def _set_purchase_line(session, spool: Spool, raw) -> tuple[int, str] | None:
+    """Link a spool to a purchase line (None detaches it); returns (status, message) on error."""
+    if raw is None:
+        spool.purchase_line = None
+        return None
+    try:
+        line = await session.get(PurchaseLine, int(raw))
+    except (TypeError, ValueError):
+        return 400, "'purchase_line_id' must be an integer or null"
+    if not line:
+        return 404, "Purchase line not found"
+    if line.filament_product_id != spool.filament_product_id:
+        return 400, "The purchase line is for a different product"
+    spool.purchase_line = line
+    return None
 
 
 def _spool_dict(s: Spool) -> dict:
@@ -407,6 +430,7 @@ def _spool_dict(s: Spool) -> dict:
         "rfid_uid": s.rfid_uid,
         "secondary_rfid_uid": s.secondary_rfid_uid,
         "product_id": s.filament_product_id,
+        "purchase_line_id": s.purchase_line_id,
         "status": s.status.value,
         "initial_weight_g": s.initial_weight_g,
         "remaining_weight_g": s.remaining_weight_g,
@@ -419,6 +443,7 @@ def _spool_dict(s: Spool) -> dict:
         "last_weight_update_at": s.last_weight_update_at.isoformat() if s.last_weight_update_at else None,
         "last_weight_update_source": s.last_weight_update_source,
         "created_at": s.created_at.isoformat() if s.created_at else None,
+        **spool_price(s),
     }
     if "filament_product" in s.__dict__ and s.__dict__["filament_product"] is not None:
         p = s.__dict__["filament_product"]
@@ -437,7 +462,8 @@ def _spool_dict(s: Spool) -> dict:
 
 def _spool_query():
     return select(Spool).options(
-        selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer)
+        selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer),
+        *spool_price_options(),
     )
 
 
@@ -832,7 +858,8 @@ async def report_usage(printer_id: int):
                 selectinload(Printer.slots)
                 .selectinload(PrinterSlot.spool)
                 .selectinload(Spool.filament_product)
-                .selectinload(FilamentProduct.manufacturer)
+                .selectinload(FilamentProduct.manufacturer),
+                selectinload(Printer.slots).selectinload(PrinterSlot.spool).options(*spool_price_options()),
             )
             .where(Printer.id == printer_id)
         )).scalar_one_or_none()
@@ -879,12 +906,15 @@ async def report_usage(printer_id: int):
             created_at=now,
         )
         for spool, grams in per_spool.values():
+            cost, currency = usage_cost(spool, grams)
             session.add(PrintJobLine(
                 print_job_id=job.id,
                 spool_id=spool.id,
                 spool_code=spool.spool_code,
                 product_name=spool.filament_product.display_name[:200],
                 used_g=grams,
+                cost=cost,
+                currency=currency,
             ))
             # The print already happened physically, so deduct even if it overdraws the spool.
             apply_remaining(spool, spool.remaining_weight_g - grams, "printer-usage")
@@ -894,6 +924,151 @@ async def report_usage(printer_id: int):
             select(PrintJob).options(selectinload(PrintJob.lines)).where(PrintJob.id == job.id)
         )).scalar_one()
         return jsonify({"deducted": True, "skipped": skipped, "job": _job_dict(refreshed)}), 201
+
+
+# ── Purchases ────────────────────────────────────────────────────────────────
+
+def _purchase_dict(p: Purchase) -> dict:
+    return {
+        "id": p.id,
+        "purchase_date": p.purchase_date.isoformat(),
+        "shop_name": p.shop_name,
+        "order_number": p.order_number,
+        "shipping_price": p.shipping_price,
+        "currency": p.currency,
+        "notes": p.notes,
+        "lines": [
+            {
+                "id": ln.id,
+                "product_id": ln.filament_product_id,
+                "quantity": ln.quantity,
+                "unit_price": ln.unit_price,
+                "currency": ln.currency,
+                "spool_weight_g": ln.spool_weight_g,
+                "price_per_kg": round(ln.unit_price / ln.spool_weight_g * 1000, 2) if ln.spool_weight_g else None,
+                "lot_number": ln.lot_number,
+                "notes": ln.notes,
+                "spool_ids": sorted(sp.id for sp in ln.spools),
+            }
+            for ln in p.lines
+        ],
+    }
+
+
+def _purchase_query():
+    return select(Purchase).options(selectinload(Purchase.lines).selectinload(PurchaseLine.spools))
+
+
+@api_bp.get("/v1/purchases")
+@api_key_required
+async def list_purchases():
+    q = _purchase_query().order_by(Purchase.purchase_date.desc(), Purchase.id.desc())
+    product_id = request.args.get("product_id", type=int)
+    if product_id is not None:
+        q = q.where(Purchase.lines.any(PurchaseLine.filament_product_id == product_id))
+    async with get_db() as session:
+        rows = (await session.execute(q)).scalars().all()
+    return jsonify([_purchase_dict(p) for p in rows])
+
+
+def _parse_purchase_line(i: int, entry) -> tuple[dict | None, str | None]:
+    prefix = f"Line {i + 1}: "
+    if not isinstance(entry, dict):
+        return None, prefix + "must be an object"
+    try:
+        product_id = int(entry["product_id"])
+        quantity = int(entry.get("quantity", 1))
+        unit_price = float(entry["unit_price"])
+        spool_ids = [int(x) for x in entry.get("spool_ids") or []]
+    except (KeyError, TypeError, ValueError):
+        return None, prefix + "'product_id' and 'unit_price' required; 'quantity' and 'spool_ids' must be integers"
+    if quantity <= 0 or unit_price < 0:
+        return None, prefix + "'quantity' must be > 0 and 'unit_price' >= 0"
+    if len(set(spool_ids)) > quantity:
+        return None, prefix + f"at most {quantity} 'spool_ids' (the quantity)"
+    weight = entry.get("spool_weight_g")
+    if weight is not None:
+        try:
+            weight = int(weight)
+        except (TypeError, ValueError):
+            weight = 0
+        if weight <= 0:
+            return None, prefix + "'spool_weight_g' must be a positive integer"
+    return {
+        "product_id": product_id, "quantity": quantity, "unit_price": unit_price, "spool_ids": spool_ids,
+        "spool_weight_g": weight, "lot_number": _clean_str(entry, "lot_number", 64),
+        "notes": _clean_str(entry, "notes", 10000),
+    }, None
+
+
+@api_bp.post("/v1/purchases")
+@api_key_required
+async def create_purchase():
+    """Record a purchase; spool_ids assigns existing stock spools, the rest of the quantity is created."""
+    data = await request.get_json(silent=True) or {}
+    shop_name = _clean_str(data, "shop_name", 128)
+    if not shop_name:
+        return await _json_error(400, "'shop_name' required")
+    try:
+        purchase_date = (
+            datetime.date.fromisoformat(str(data["purchase_date"])) if data.get("purchase_date")
+            else datetime.date.today()
+        )
+    except ValueError:
+        return await _json_error(400, "'purchase_date' must be YYYY-MM-DD")
+    shipping, ok = _parse_optional_non_negative(data, "shipping_price")
+    if not ok:
+        return await _json_error(400, "'shipping_price' must be a non-negative number")
+    if not isinstance(data.get("lines"), list) or not data["lines"]:
+        return await _json_error(400, "'lines' must be a non-empty array")
+    lines = []
+    for i, entry in enumerate(data["lines"]):
+        parsed, error = _parse_purchase_line(i, entry)
+        if error:
+            return await _json_error(400, error)
+        lines.append(parsed)
+    all_ids = [sid for ln in lines for sid in set(ln["spool_ids"])]
+    if len(all_ids) != len(set(all_ids)):
+        return await _json_error(400, "A spool can be assigned to one line only")
+    currency = (_clean_str(data, "currency", 8) or "EUR").upper()
+    create_missing = data.get("create_spools", True) is not False
+
+    async with get_db() as session:
+        products = {}
+        for ln in lines:
+            product = products.get(ln["product_id"]) or await session.get(FilamentProduct, ln["product_id"])
+            if not product:
+                return await _json_error(404, f"Product {ln['product_id']} not found")
+            products[product.id] = product
+            ln["spools"] = await resolve_link_ids(session, product.id, ln["spool_ids"])
+            if ln["spools"] is None:
+                return await _json_error(
+                    409, f"Spools must belong to product {product.id}, not be archived and have no purchase yet"
+                )
+        purchase = Purchase(
+            purchase_date=purchase_date, shop_name=shop_name, order_number=_clean_str(data, "order_number", 64),
+            shipping_price=shipping, currency=currency, notes=_clean_str(data, "notes", 10000),
+        )
+        session.add(purchase)
+        await session.flush()
+        for ln in lines:
+            line = PurchaseLine(
+                purchase_id=purchase.id, filament_product_id=ln["product_id"], quantity=ln["quantity"],
+                unit_price=ln["unit_price"], currency=currency,
+                spool_weight_g=ln["spool_weight_g"] or products[ln["product_id"]].nominal_weight_g or 1000,
+                lot_number=ln["lot_number"], notes=ln["notes"],
+            )
+            session.add(line)
+            await session.flush()
+            for spool in ln["spools"]:
+                spool.purchase_line_id = line.id
+            if create_missing:
+                await create_line_spools(session, line, ln["quantity"] - len(ln["spools"]))
+        await session.flush()
+        purchase = (await session.execute(
+            _purchase_query().where(Purchase.id == purchase.id).execution_options(populate_existing=True)
+        )).scalar_one()
+        return jsonify(_purchase_dict(purchase)), 201
 
 
 # ── Settings / Home Assistant ────────────────────────────────────────────────
@@ -965,12 +1140,15 @@ async def ha_state():
         material = s.filament_product.material
         totals[material] = round(totals.get(material, 0.0) + s.remaining_weight_g, 1)
     below_min = [s.id for s in spools if min_weight > 0 and s.remaining_weight_g < min_weight]
+    values: dict[str, float] = {}
 
     spool_items = []
     for s in spools:
         item = _spool_dict(s)
         item["label"] = f"{s.spool_code} – {s.filament_product.display_name}"
         item["below_min"] = s.id in below_min
+        if item["remaining_value"] is not None:
+            values[item["currency"]] = round(values.get(item["currency"], 0.0) + item["remaining_value"], 2)
         spool_items.append(item)
 
     return jsonify({
@@ -981,6 +1159,7 @@ async def ha_state():
             "spools_below_min_ids": below_min,
             "total_by_material_g": totals,
             "active_spools": len(spools),
+            "stock_value_by_currency": values,
         },
         "settings": _settings_dict(settings),
     })
@@ -1028,9 +1207,7 @@ async def create_print():
 
     async with get_db() as session:
         spools_q = (await session.execute(
-            select(Spool)
-            .options(selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer))
-            .where(Spool.status.notin_([SpoolStatus.archived, SpoolStatus.empty]))
+            _spool_query().where(Spool.status.notin_([SpoolStatus.archived, SpoolStatus.empty]))
         )).scalars().all()
         spool_map = {s.id: s for s in spools_q}
 
@@ -1071,12 +1248,15 @@ async def create_print():
 
         for spool, used_g in lines_data:
             product = spool.filament_product
+            cost, currency = usage_cost(spool, used_g)
             line = PrintJobLine(
                 print_job_id=job.id,
                 spool_id=spool.id,
                 spool_code=spool.spool_code,
                 product_name=f"{product.manufacturer.name} {product.name} – {product.color_name}",
                 used_g=used_g,
+                cost=cost,
+                currency=currency,
             )
             session.add(line)
 
@@ -1142,6 +1322,8 @@ def _job_dict(j: PrintJob) -> dict:
         "printed_at": j.printed_at.isoformat() if j.printed_at else None,
         "completed_at": j.completed_at.isoformat() if j.completed_at else None,
         "total_used_g": j.total_used_g,
+        "total_cost": j.total_cost,
+        "currency": j.cost_currency,
         "lines": [
             {
                 "id": ln.id,
@@ -1149,6 +1331,8 @@ def _job_dict(j: PrintJob) -> dict:
                 "spool_code": ln.spool_code,
                 "product_name": ln.product_name,
                 "used_g": ln.used_g,
+                "cost": ln.cost,
+                "currency": ln.currency,
             }
             for ln in j.lines
         ],

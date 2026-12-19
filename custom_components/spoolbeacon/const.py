@@ -42,6 +42,7 @@ SERVICE_CREATE_PRODUCT = "create_product"
 SERVICE_LIST_PRODUCTS = "list_products"
 SERVICE_LIST_MANUFACTURERS = "list_manufacturers"
 SERVICE_LIST_MATERIALS = "list_materials"
+SERVICE_CREATE_PURCHASE = "create_purchase"
 
 # Bus events; event data carries the spool or product as returned by the API plus config_entry_id.
 EVENT_SPOOL_CREATED = f"{DOMAIN}_spool_created"

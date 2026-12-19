@@ -192,6 +192,32 @@
         </div>
     </div>
 
+    {% if stock_spools %}
+    <!-- Existing spools -->
+    <div class="card p-5 space-y-4">
+        <input type="hidden" name="link_spools_shown" value="1">
+        <div class="pb-3 border-b border-gray-800">
+            <p class="text-sm font-medium text-gray-200">{{ t('inventory.purchase_form.link_spools_title') }}</p>
+            <p class="text-xs text-gray-600 mt-0.5">
+                {% if editing %}{{ t('inventory.purchase_form.link_spools_hint_edit') }}{% else %}{{ t('inventory.purchase_form.link_spools_hint') }}{% endif %}
+            </p>
+        </div>
+        <div class="space-y-2">
+            {% for sp in stock_spools %}
+            <label class="flex items-center gap-3 text-sm text-gray-300 cursor-pointer">
+                <input type="checkbox" name="link_spool_id" value="{{ sp.id }}"
+                       {% if sp.id in linked_ids %}checked{% endif %}
+                       class="rounded border-gray-700 bg-gray-800 text-indigo-500 focus:ring-indigo-500/30">
+                <span class="font-mono text-xs text-gray-400">{{ sp.spool_code }}</span>
+                <span class="tabular-nums text-xs text-gray-500">{{ sp.remaining_weight_g|int }} / {{ sp.initial_weight_g|int }} g</span>
+                <span class="text-xs text-gray-600">{{ t('inventory.detail.spool_status_' ~ sp.status.value) }}</span>
+                {% if sp.storage_location %}<span class="text-xs text-gray-600 truncate">{{ sp.storage_location }}</span>{% endif %}
+            </label>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     <div class="flex items-center gap-3">
         <button type="submit" class="btn-primary">
             {% if editing %}{{ t('inventory.purchase_form.save_changes') }}{% else %}{{ t('inventory.purchase_form.save_and_create_spools') }}{% endif %}

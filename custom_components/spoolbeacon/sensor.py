@@ -13,9 +13,10 @@ from .coordinator import SpoolBeaconCoordinator
 from .entity import SpoolBeaconEntity
 
 _SPOOL_ATTRS = (
-    "spool_code", "product_id", "rfid_uid", "secondary_rfid_uid", "material", "manufacturer", "product_name", "color_name", "color_hex",
-    "color_name_2", "color_hex_2", "storage_location", "status", "fill_percent",
+    "spool_code", "product_id", "rfid_uid", "secondary_rfid_uid", "material", "manufacturer", "product_name",
+    "color_name", "color_hex", "color_name_2", "color_hex_2", "storage_location", "status", "fill_percent",
     "empty_weight_g", "below_min", "last_weight_update_at", "last_weight_update_source",
+    "purchase_line_id", "purchase_price", "price_per_kg", "currency", "price_source", "remaining_value",
 )
 
 
@@ -26,6 +27,7 @@ async def async_setup_entry(
     async_add_entities([BelowMinSensor(coordinator)])
     known_spools: set[int] = set()
     known_materials: set[str] = set()
+    known_currencies: set[str] = set()
 
     @callback
     def _add_new() -> None:
@@ -37,6 +39,10 @@ async def async_setup_entry(
         for material in materials - known_materials:
             known_materials.add(material)
             new.append(MaterialTotalSensor(coordinator, material))
+        currencies = set(coordinator.data.stats.get("stock_value_by_currency", {}))
+        for currency in currencies - known_currencies:
+            known_currencies.add(currency)
+            new.append(StockValueSensor(coordinator, currency))
         if new:
             async_add_entities(new)
 
@@ -136,3 +142,23 @@ class MaterialTotalSensor(SpoolBeaconEntity, SensorEntity):
     @property
     def native_value(self) -> float:
         return self.coordinator.data.stats.get("total_by_material_g", {}).get(self._material, 0.0)
+
+
+class StockValueSensor(SpoolBeaconEntity, SensorEntity):
+    """Value of the remaining filament of all active spools, at purchase prices."""
+
+    _attr_translation_key = "stock_value"
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, coordinator: SpoolBeaconCoordinator, currency: str) -> None:
+        super().__init__(coordinator)
+        self._currency = currency
+        self._attr_native_unit_of_measurement = currency
+        self._attr_translation_placeholders = {"currency": currency}
+        self._attr_unique_id = f"{self._entry_id}_stock_value_{currency.lower()}"
+        self._attr_device_info = self.hub_device()
+
+    @property
+    def native_value(self) -> float:
+        return self.coordinator.data.stats.get("stock_value_by_currency", {}).get(self._currency, 0.0)

@@ -60,9 +60,12 @@
         {% for line in job.lines %}
         <div class="text-xs text-gray-400 flex items-center justify-between gap-2">
             <span class="truncate"><span class="font-mono text-gray-600">{{ line.spool_code }}</span> · {{ line.product_name }}</span>
-            <span class="tabular-nums text-gray-300 flex-shrink-0">{{ line.used_g|int }} g</span>
+            <span class="tabular-nums text-gray-300 flex-shrink-0">{{ line.used_g|int }} g{% if line.cost is not none %} · {{ "%.2f"|format(line.cost) }} {{ line.currency }}{% endif %}</span>
         </div>
         {% endfor %}
+        {% if job.total_cost is not none and job.lines|length > 1 %}
+        <div class="text-xs text-gray-500 flex justify-end tabular-nums">{{ t('prints.index.total_cost') }} {{ "%.2f"|format(job.total_cost) }} {{ job.cost_currency }}</div>
+        {% endif %}
     </div>
     {% endif %}
 

@@ -17,6 +17,7 @@ from app.models.filament import FilamentProduct, Manufacturer
 from app.models.spool import Spool, SpoolStatus
 from app.models.user import User, UserRole
 from app.models.print_job import PrintJob, PrintJobLine, PrintJobFile, PrintFileKind, PrintJobStatus
+from app.pricing import spool_price_options, usage_cost
 from app.print_job_service import (
     create_print_job, deduct_filament, restore_filament, find_insufficient_lines,
 )
@@ -215,7 +216,8 @@ async def new_print():
         spools = (await session.execute(
             select(Spool)
             .options(
-                selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer)
+                selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer),
+                *spool_price_options(),
             )
             .where(Spool.status.notin_([SpoolStatus.archived, SpoolStatus.empty]))
             .order_by(Spool.filament_product_id, Spool.spool_code)
@@ -254,12 +256,15 @@ async def new_print():
 
         for spool, used_g in lines_data:
             product = spool.filament_product
+            cost, currency = usage_cost(spool, used_g)
             line = PrintJobLine(
                 print_job_id=job.id,
                 spool_id=spool.id,
                 spool_code=spool.spool_code,
                 product_name=f"{product.manufacturer.name} {product.name} – {product.color_name}",
                 used_g=used_g,
+                cost=cost,
+                currency=currency,
             )
             session.add(line)
 
@@ -278,7 +283,10 @@ async def edit_print(job_id: int):
             PrintJob,
             job_id,
             options=[
-                selectinload(PrintJob.lines).selectinload(PrintJobLine.spool),
+                selectinload(PrintJob.lines).selectinload(PrintJobLine.spool).options(
+                    selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer),
+                    *spool_price_options(),
+                ),
                 selectinload(PrintJob.files),
             ],
         )
@@ -290,7 +298,10 @@ async def edit_print(job_id: int):
 
         active_spools = (await session.execute(
             select(Spool)
-            .options(selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer))
+            .options(
+                selectinload(Spool.filament_product).selectinload(FilamentProduct.manufacturer),
+                *spool_price_options(),
+            )
             .where(Spool.status.notin_([SpoolStatus.archived, SpoolStatus.empty]))
             .order_by(Spool.filament_product_id, Spool.spool_code)
         )).scalars().all()
@@ -329,12 +340,15 @@ async def edit_print(job_id: int):
 
         for spool, used_g in lines_data:
             product = spool.filament_product
+            cost, currency = usage_cost(spool, used_g)
             session.add(PrintJobLine(
                 print_job_id=job.id,
                 spool_id=spool.id,
                 spool_code=spool.spool_code,
                 product_name=f"{product.manufacturer.name} {product.name} – {product.color_name}",
                 used_g=used_g,
+                cost=cost,
+                currency=currency,
             ))
 
         await _save_files(session, job.id, file_rows)

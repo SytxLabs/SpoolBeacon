@@ -98,3 +98,6 @@ class SpoolBeaconApi:
 
     async def list_materials(self) -> dict:
         return await self._request("GET", "/materials")
+
+    async def create_purchase(self, payload: dict) -> dict:
+        return await self._request("POST", "/purchases", payload)

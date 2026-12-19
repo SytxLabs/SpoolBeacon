@@ -39,6 +39,18 @@ class PrintJob(Base):
     def total_used_g(self) -> float:
         return sum(line.used_g for line in self.lines)
 
+    @property
+    def cost_currency(self) -> str | None:
+        """Currency of the priced lines; None if no line has a cost or currencies are mixed."""
+        currencies = {line.currency for line in self.lines if line.cost is not None}
+        return currencies.pop() if len(currencies) == 1 else None
+
+    @property
+    def total_cost(self) -> float | None:
+        if self.cost_currency is None:
+            return None
+        return round(sum(line.cost for line in self.lines if line.cost is not None), 2)
+
     def __repr__(self) -> str:
         return f"<PrintJob id={self.id} name={self.print_name!r}>"
 
@@ -52,6 +64,9 @@ class PrintJobLine(Base):
     spool_code = Column(String(64), nullable=False)
     product_name = Column(String(200), nullable=False)
     used_g = Column(Float, nullable=False)
+    # Filament cost at the time the line was logged (spool price per kg × used_g); None when unknown.
+    cost = Column(Float, nullable=True)
+    currency = Column(String(8), nullable=True)
 
     print_job = relationship("PrintJob", back_populates="lines")
     spool = relationship("Spool")

@@ -310,6 +310,11 @@ update_spool:
             - almost_empty
             - empty
             - archived
+    purchase_line_id:
+      selector:
+        number:
+          min: 1
+          mode: box
     config_entry_id:
       selector:
         config_entry:
@@ -435,6 +440,79 @@ list_manufacturers:
 
 list_materials:
   fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: spoolbeacon
+
+create_purchase:
+  fields:
+    product_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    unit_price:
+      required: true
+      example: 19.99
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 0.01
+          mode: box
+    quantity:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    spool_ids:
+      example: "[12, 13]"
+      selector:
+        object:
+    create_spools:
+      default: true
+      selector:
+        boolean:
+    spool_weight_g:
+      selector:
+        number:
+          min: 1
+          max: 10000
+          unit_of_measurement: g
+          mode: box
+    shop_name:
+      required: true
+      example: Bambu Lab Store
+      selector:
+        text:
+    purchase_date:
+      selector:
+        date:
+    order_number:
+      selector:
+        text:
+    shipping_price:
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: 0.01
+          mode: box
+    currency:
+      example: EUR
+      selector:
+        text:
+    lot_number:
+      selector:
+        text:
+    notes:
+      selector:
+        text:
+          multiline: true
     config_entry_id:
       selector:
         config_entry:

@@ -16,8 +16,8 @@ from .const import (
     ATTR_PRODUCT_ID, ATTR_PROGRESS_PCT, ATTR_SLOT_KEY, ATTR_SPOOL_ID, ATTR_STATUS, ATTR_TRAY_UUID, ATTR_USAGE,
     ATTR_USED_G, ATTR_WEIGHT_G, BAMBU_TRAY_FIELDS, DOMAIN, EVENT_PRODUCT_CREATED, EVENT_SPOOL_CREATED,
     EVENT_SPOOL_UPDATED, SERVICE_ASSIGN_SCALE_READING, SERVICE_ASSIGN_SPOOL, SERVICE_CONSUME, SERVICE_CREATE_PRODUCT,
-    SERVICE_CREATE_SPOOL, SERVICE_LIST_MANUFACTURERS, SERVICE_LIST_MATERIALS, SERVICE_LIST_PRODUCTS,
-    SERVICE_REPORT_PRINT_USAGE, SERVICE_SCALE_READING, SERVICE_SET_WEIGHT, SERVICE_SYNC_BAMBU_SLOT,
+    SERVICE_CREATE_PURCHASE, SERVICE_CREATE_SPOOL, SERVICE_LIST_MANUFACTURERS, SERVICE_LIST_MATERIALS,
+    SERVICE_LIST_PRODUCTS, SERVICE_REPORT_PRINT_USAGE, SERVICE_SCALE_READING, SERVICE_SET_WEIGHT, SERVICE_SYNC_BAMBU_SLOT,
     SERVICE_UPDATE_SPOOL,
 )
 from .coordinator import SpoolBeaconCoordinator
@@ -90,6 +90,25 @@ UPDATE_SPOOL_SCHEMA = vol.Schema({
     vol.Optional("storage_location"): vol.Any(None, cv.string),
     vol.Optional("notes"): vol.Any(None, cv.string),
     vol.Optional(ATTR_STATUS): vol.In(SPOOL_STATUSES),
+    vol.Optional("purchase_line_id"): vol.Any(None, vol.Coerce(int)),
+})
+# One purchase line; spool_ids assigns existing stock spools, the rest of the quantity is created.
+_PURCHASE_LINE_FIELDS = ("quantity", "unit_price", "spool_weight_g", "lot_number", "spool_ids")
+CREATE_PURCHASE_SCHEMA = vol.Schema({
+    **_BASE,
+    vol.Required(ATTR_PRODUCT_ID): vol.Coerce(int),
+    vol.Required("unit_price"): vol.All(vol.Coerce(float), vol.Range(min=0)),
+    vol.Optional("quantity", default=1): vol.All(vol.Coerce(int), vol.Range(min=1)),
+    vol.Optional("spool_weight_g"): vol.All(vol.Coerce(int), vol.Range(min=1)),
+    vol.Optional("lot_number"): cv.string,
+    vol.Optional("spool_ids"): vol.All(cv.ensure_list, [vol.Coerce(int)]),
+    vol.Optional("create_spools"): cv.boolean,
+    vol.Required("shop_name"): cv.string,
+    vol.Optional("purchase_date"): cv.date,
+    vol.Optional("order_number"): cv.string,
+    vol.Optional("shipping_price"): vol.All(vol.Coerce(float), vol.Range(min=0)),
+    vol.Optional("currency"): cv.string,
+    vol.Optional("notes"): cv.string,
 })
 CREATE_PRODUCT_SCHEMA = vol.Schema({
     **_BASE,
@@ -222,6 +241,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
             )
         return product
 
+    async def create_purchase(call: ServiceCall) -> ServiceResponse:
+        payload = _payload(call)
+        line = {"product_id": payload.pop(ATTR_PRODUCT_ID)}
+        line |= {k: payload.pop(k) for k in _PURCHASE_LINE_FIELDS if k in payload}
+        if "purchase_date" in payload:
+            payload["purchase_date"] = payload["purchase_date"].isoformat()
+        return await _run(hass, call, lambda api: api.create_purchase({**payload, "lines": [line]}))
+
     async def list_products(call: ServiceCall) -> ServiceResponse:
         filters = _payload(call)
         if "query" in filters:
@@ -245,6 +272,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_CREATE_SPOOL, create_spool, CREATE_SPOOL_SCHEMA),
         (SERVICE_UPDATE_SPOOL, update_spool, UPDATE_SPOOL_SCHEMA),
         (SERVICE_CREATE_PRODUCT, create_product, CREATE_PRODUCT_SCHEMA),
+        (SERVICE_CREATE_PURCHASE, create_purchase, CREATE_PURCHASE_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN, name, handler, schema=schema, supports_response=SupportsResponse.OPTIONAL
