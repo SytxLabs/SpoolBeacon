@@ -18,11 +18,12 @@ SpoolBeacon ships a custom integration in `custom_components/spoolbeacon`. It po
 
 | Entity | Type | Notes |
 |---|---|---|
-| `<spool> Remaining` | sensor (g) | One device per active spool. Attributes: `spool_id`, `spool_code`, `product_id`, `rfid_uid`, `secondary_rfid_uid`, `material`, `manufacturer`, `color_name`, `color_hex`, `color_hex_2`, `storage_location`, `status`, `fill_percent`, `empty_weight_g`, `below_min` |
+| `<spool> Remaining` | sensor (g) | One device per active spool. Attributes: `spool_id`, `spool_code`, `product_id`, `rfid_uid`, `secondary_rfid_uid`, `material`, `manufacturer`, `color_name`, `color_hex`, `color_hex_2`, `storage_location`, `status`, `fill_percent`, `empty_weight_g`, `below_min`, `purchase_line_id`, `purchase_price`, `price_per_kg`, `currency`, `price_source`, `remaining_value` |
 | `<spool> Fill level` | sensor (%) | |
 | `SpoolBeacon Spools below minimum` | sensor | Count of spools under the minimum stock. Attributes list the spools |
 | `SpoolBeacon Total <material>` | sensor (g) | Remaining grams per material, excluding archived spools |
-| `<printer> <slot>` | select | Which spool is loaded in the slot. Changing it calls SpoolBeacon |
+| `SpoolBeacon Stock value <currency>` | sensor (monetary) | Value of the remaining filament at purchase prices, one per currency |
+| `<printer> <slot>` | select | Which spool is loaded in the slot. Changing it calls SpoolBeacon. Attributes: `spool_id`, `material`, `color_hex`, `remaining_weight_g`, `price_per_kg`, `currency` |
 | `<printer> Auto deduct usage` | switch (config) | When off, usage reports for this printer are ignored |
 | `SpoolBeacon Minimum stock per spool` | number (config, g) | `0` disables the low-stock count |
 | `SpoolBeacon Scale tolerance` | number (config, g) | Gross readings closer than this to the stored weight are ignored |
@@ -42,11 +43,12 @@ Spools that are archived or deleted in SpoolBeacon become `unavailable`. You can
 | `spoolbeacon.sync_bambu_slot` | `printer_id`, `slot_key`, `tray_uuid`, `name`, `type`, `filament_id`, `color`, `tray_weight`, `remain`, `filament_diameter` |
 | `spoolbeacon.create_product` | `manufacturer_id` or `manufacturer_name` (created when unknown), `name`, `material`, `color_name`, optional `color_hex`, `dual_color`, `color_name_2`, `color_hex_2`, `diameter_mm`, `nominal_weight_g`, `empty_spool_weight_g`, `manufacturer_empty_spool_weight_g`, `filament_code`, `notes`. Returns the existing product when it already exists (`created: false`) |
 | `spoolbeacon.create_spool` | `product_id`, optional `initial_weight_g`, `remaining_weight_g` or `gross_g`, `empty_weight_g`, `rfid_uid`, `secondary_rfid_uid`, `storage_location`, `notes`. Returns the new spool with `id` and `spool_code` |
-| `spoolbeacon.update_spool` | `spool_id`, optional `remaining_weight_g`, `empty_weight_g`, `rfid_uid`, `secondary_rfid_uid`, `storage_location`, `notes`, `status`. Empty text clears a field |
+| `spoolbeacon.update_spool` | `spool_id`, optional `remaining_weight_g`, `empty_weight_g`, `rfid_uid`, `secondary_rfid_uid`, `storage_location`, `notes`, `status`, `purchase_line_id`. Empty text clears a field |
+| `spoolbeacon.create_purchase` | `product_id`, `unit_price`, `shop_name`, optional `quantity`, `spool_ids` (stock spools to assign), `create_spools`, `spool_weight_g`, `purchase_date`, `order_number`, `shipping_price`, `currency`, `lot_number`, `notes`. Returns the purchase with its line and spool ids |
 | `spoolbeacon.list_products` | Optional filters `manufacturer_id`, `manufacturer`, `material`, `color` (name part or `#hex`), `query` (name part). Response only |
 | `spoolbeacon.list_manufacturers` | Response only. Includes each manufacturer's `empty_spool_weight_g` |
 | `spoolbeacon.list_materials` | Response only. Suggested materials and variants plus every material in use |
-| `spoolbeacon.report_print_usage` | `printer_id`, `usage` (list of `{slot_key, used_g}`), `status`, `progress_pct`, `external_id`, `print_name` |
+| `spoolbeacon.report_print_usage` | `printer_id`, `usage` (list of `{slot_key, used_g}`), `status`, `progress_pct`, `external_id`, `print_name`. The response's `job` has `total_cost` and `currency` |
 
 Every service also takes `config_entry_id`, which you need only if you run several SpoolBeacon instances. Each service
 returns the API response, so you can use `response_variable` in scripts. The `list_*` services must be called with a
@@ -61,6 +63,39 @@ returns the API response, so you can use `response_variable` in scripts. The `li
 | `spoolbeacon_product_created` | `create_product` created a new product | The product, plus `config_entry_id` |
 
 Each spool fires `spoolbeacon_spool_created` once, even when both the service and the next poll see it.
+
+## Prices and print costs
+
+A spool's price comes from its purchase: `price_per_kg` is the purchase line's unit price divided by its spool weight.
+A spool without a purchase uses the product's average price per kg over all its purchases
+(`price_source: product_average`). Shipping is not included.
+
+To give spools you created through Home Assistant a price, record the purchase with `create_purchase` and list
+them in `spool_ids`, or tick them under **Existing Spools** in the web purchase form. Only the rest of the quantity
+is created as new spools, so you get no duplicates. `update_spool` with `purchase_line_id` moves a single spool.
+
+`report_print_usage` stores the cost of each print. This is the cost of the print that just ended:
+
+```yaml
+- service: spoolbeacon.report_print_usage
+  data: { ... }
+  response_variable: result
+- service: notify.notify
+  data:
+    message: "Print cost {{ result.job.total_cost }} {{ result.job.currency }}"
+```
+
+While a print is running, estimate its cost from the planned weight and the slot's price:
+
+```yaml
+template:
+  - sensor:
+      - name: "H2D current print cost"
+        unit_of_measurement: "EUR"
+        state: >
+          {{ (states('sensor.h2d_print_weight') | float(0)
+              * state_attr('select.h2d_ams_1_slot_1', 'price_per_kg') | float(0) / 1000) | round(2) }}
+```
 
 ## Tags: vendor RFID and NFC stickers
 
