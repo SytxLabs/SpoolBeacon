@@ -3,6 +3,20 @@
 All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
 (`sytxlabs/spoolbeacon:v<version>`).
 
+## [1.12.0] - 2026-12-25
+
+### Added
+- **Print job overview**: the Prints tab opens as a list of all print jobs, the Kanban board stays one click away.
+  - Tiles for planned and printing jobs, filament reserved by open jobs and jobs done this month (grams and cost).
+  - Search by name, job code, spool, product or notes; filter by status and period; sort by date, name,
+    filament or cost; 50 jobs per page.
+  - Open jobs that together need more filament than a spool has left are marked *filament short*.
+  - Each job has a detail page with its filament lines (colour, spool, remaining weight, cost), files, notes,
+    dates and status actions.
+
+### Changed
+- Status buttons return to the page they were clicked on; saving a job opens its detail page.
+
 ## [1.11.1] - 2026-12-25
 
 ### Added

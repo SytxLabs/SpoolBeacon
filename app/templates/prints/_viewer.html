@@ -1,0 +1,45 @@
+{# 3D viewer modal, opened by openViewer() for uploaded STL/3MF files #}
+<div id="viewer-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-2xl">
+        <div class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
+            <p class="text-sm font-medium text-gray-200">{{ t('prints.index.view_3d') }}</p>
+            <button type="button" onclick="closeViewer()" class="p-1.5 rounded-lg text-gray-500 hover:text-gray-300 hover:bg-gray-800 transition-colors">
+                <svg viewBox="0 0 16 16" fill="currentColor" class="w-4 h-4">
+                    <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
+                </svg>
+            </button>
+        </div>
+        <canvas id="viewer-canvas" class="w-full aspect-square rounded-b-2xl bg-gray-950"></canvas>
+    </div>
+</div>
+
+<script type="importmap">
+{
+    "imports": {
+        "three": "{{ url_for('static', filename='js/vendor/three/three.module.js') }}",
+        "three/addons/": "{{ url_for('static', filename='js/vendor/three/addons/') }}"
+    }
+}
+</script>
+<script>
+let activeViewer = null;
+
+async function openViewer(fileUrl, ext) {
+    if (activeViewer) {
+        activeViewer.dispose();
+        activeViewer = null;
+    }
+    document.getElementById('viewer-modal').classList.remove('hidden');
+    const { initViewer } = await import("{{ url_for('static', filename='js/print-viewer.js', v=viewer_js_version) }}");
+    const canvas = document.getElementById('viewer-canvas');
+    activeViewer = initViewer(canvas, fileUrl, ext);
+}
+
+function closeViewer() {
+    document.getElementById('viewer-modal').classList.add('hidden');
+    if (activeViewer) {
+        activeViewer.dispose();
+        activeViewer = null;
+    }
+}
+</script>

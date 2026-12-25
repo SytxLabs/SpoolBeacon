@@ -49,7 +49,7 @@ Track spools, purchases and shop prices — get notified when a filament hits yo
 |                      |                                                                                                                                                                               |
 |----------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Inventory**        | Filaments by manufacturer, material, color and diameter — including dual-color/co-extruded filaments. Spools track remaining weight, fill %, storage location and status.     |
-| **Print Board**      | Kanban board (Planned → Printing → Done) for print jobs — name, notes, filament lines, links to Printables/MakerWorld/Thingiverse or STL/3MF upload with in-browser 3D preview. Filament is only deducted when a job is marked Done, and spool status auto-updates (opened → almost empty → empty). |
+| **Print Board**      | Print job overview (list with search, filters, open-job filament and monthly totals, detail page per job) plus a Kanban board (Planned → Printing → Done) — name, notes, filament lines, links to Printables/MakerWorld/Thingiverse or STL/3MF upload with in-browser 3D preview. Filament is only deducted when a job is marked Done, and spool status auto-updates (opened → almost empty → empty). |
 | **Manufacturers**    | Dedicated manufacturer pages listing every product from that brand.                                                                                                           |
 | **Purchase history** | Price per spool, lot number, currency — spools are auto-created on purchase, or existing stock spools are assigned.                                                                                                  |
 | **Price monitoring** | Shop links with manual prices and automated scraping via ShopRules or built-in adapters.                                                                                      |
@@ -234,7 +234,7 @@ For any other shop: create a rule at `/shop-rules` with domain, CSS price select
 
 ## 🖨️ Print Board
 
-Navigate to **Prints** in the nav bar (or `/prints/`) for a Kanban-style board of your print jobs, grouped into **Planned → Printing → Done** columns.
+Navigate to **Prints** in the nav bar (or `/prints/`) for an overview of your print jobs. The list view shows tiles for planned and printing jobs, the filament reserved by open jobs and this month's completed prints. Search by name, job code, spool or notes, filter by status and period, and sort by date, name, filament or cost. Open jobs that together need more filament than a spool has left are marked **filament short**. Click a job for its detail page. Switch to **Board** for a Kanban view grouped into **Planned → Printing → Done** columns.
 
 Hit **+ New Print Job** to plan a new job:
 

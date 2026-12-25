@@ -1,55 +1,40 @@
 {% extends "base.html" %}
+{% import 'prints/_macros.html' as m with context %}
 {% block title %}{{ t('prints.index.title') }} – SpoolBeacon{% endblock %}
 
 {% block content %}
 
-{% macro status_button(job, target_status, label, primary=False) %}
-<form method="POST" action="/prints/{{ job.id }}/status" class="flex-1">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="status" value="{{ target_status }}">
-    <button type="submit" class="w-full py-1.5 rounded-lg text-xs text-center transition-colors
-        {% if primary %}bg-indigo-600 hover:bg-indigo-500 text-white font-medium{% else %}border border-gray-700 text-gray-400 hover:bg-gray-800{% endif %}">
-        {{ label }}
-    </button>
-</form>
-{% endmacro %}
+{% set small_input_cls = "bg-gray-800 border border-gray-700 rounded-lg px-2.5 py-1.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500" %}
+{% set base_args = {'view': view, 'status': status, 'period': period, 'sort': sort, 'q': q} %}
+{% set here = request.full_path %}
+
+{% macro index_url() -%}
+{{ url_for('prints.index', **dict(base_args, **kwargs)) }}
+{%- endmacro %}
 
 {% macro job_card(job) %}
 <div id="job-{{ job.id }}" class="bg-gray-850 border border-gray-750 rounded-xl p-4 space-y-3">
     <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-            <p class="text-sm font-medium text-gray-200 truncate">{{ job.print_name or t('prints.index.untitled') }}</p>
+        <a href="/prints/{{ job.id }}" class="min-w-0 group">
+            <p class="text-sm font-medium text-gray-200 truncate group-hover:text-indigo-300">{{ job.print_name or t('prints.index.untitled') }}</p>
             <p class="text-xs text-gray-600 mt-0.5 flex items-center gap-1.5">
                 <span class="font-mono">{{ job.job_code }}</span>
                 <span>·</span>
-                <span>
-                {% if job.status.value == 'done' and job.completed_at %}
-                {{ job.completed_at.strftime('%d.%m.%Y') }}
-                {% else %}
-                {{ job.created_at.strftime('%d.%m.%Y') }}
-                {% endif %}
-                </span>
+                <span>{{ m.job_date(job) }}</span>
             </p>
-        </div>
-        <div class="flex items-center gap-1 flex-shrink-0">
-            {% if job.status.value != 'done' %}
-            <a href="/prints/{{ job.id }}/edit" class="p-1 rounded-lg text-gray-700 hover:text-indigo-400 hover:bg-indigo-950/30 transition-colors" aria-label="{{ t('common.edit') }}">
-                <svg viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5">
-                    <path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.351.958a.75.75 0 0 1-.927-.928l.958-3.35c.081-.286.235-.547.445-.757l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM11.189 6.25 9.75 4.81l-6.286 6.287a.25.25 0 0 0-.064.108l-.635 2.222 2.222-.635a.25.25 0 0 0 .108-.064l6.094-6.478Z"/>
-                </svg>
-            </a>
-            {% endif %}
-            <form method="POST" action="/prints/{{ job.id }}/delete"
-                  onsubmit="return confirm({{ t('prints.index.delete_confirm')|tojson }})">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="p-1 rounded-lg text-gray-700 hover:text-red-400 hover:bg-red-950/30 transition-colors">
-                    <svg viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5">
-                        <path d="M5 3.25V4H2.75a.75.75 0 0 0 0 1.5h.3l.815 8.15A1.5 1.5 0 0 0 5.357 15h5.285a1.5 1.5 0 0 0 1.493-1.35l.815-8.15h.3a.75.75 0 0 0 0-1.5H11v-.75A2.25 2.25 0 0 0 8.75 1h-1.5A2.25 2.25 0 0 0 5 3.25Zm2.25-.75a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 .75.75V4h-3V2.5ZM6.05 6a.75.75 0 0 1 .787.713l.275 5.5a.75.75 0 0 1-1.498.075l-.275-5.5A.75.75 0 0 1 6.05 6Zm3.9 0a.75.75 0 0 1 .712.787l-.275 5.5a.75.75 0 0 1-1.498-.075l.275-5.5a.75.75 0 0 1 .786-.711Z"/>
-                    </svg>
-                </button>
-            </form>
-        </div>
+        </a>
+        {% if not is_viewer and job.status.value != 'done' %}
+        <a href="/prints/{{ job.id }}/edit" class="p-1 rounded-lg text-gray-700 hover:text-indigo-400 hover:bg-indigo-950/30 transition-colors flex-shrink-0" aria-label="{{ t('common.edit') }}">
+            <svg viewBox="0 0 16 16" fill="currentColor" class="w-3.5 h-3.5">
+                <path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.351.958a.75.75 0 0 1-.927-.928l.958-3.35c.081-.286.235-.547.445-.757l8.61-8.61Zm1.414 1.06a.25.25 0 0 0-.354 0L10.811 3.75l1.439 1.44 1.263-1.263a.25.25 0 0 0 0-.354l-1.086-1.086ZM11.189 6.25 9.75 4.81l-6.286 6.287a.25.25 0 0 0-.064.108l-.635 2.222 2.222-.635a.25.25 0 0 0 .108-.064l6.094-6.478Z"/>
+            </svg>
+        </a>
+        {% endif %}
     </div>
+
+    {% if job.id in shortages %}
+    <p class="text-xs text-amber-400">{{ t('prints.index.shortage', codes=shortages[job.id]|join(', ')) }}</p>
+    {% endif %}
 
     {% if job.notes %}
     <p class="text-xs text-gray-500 line-clamp-2">{{ job.notes }}</p>
@@ -64,51 +49,23 @@
         </div>
         {% endfor %}
         {% if job.total_cost is not none and job.lines|length > 1 %}
-        <div class="text-xs text-gray-500 flex justify-end tabular-nums">{{ t('prints.index.total_cost') }} {{ "%.2f"|format(job.total_cost) }} {{ job.cost_currency }}</div>
+        <div class="text-xs text-gray-500 flex justify-end tabular-nums">{{ t('prints.index.total_cost') }} {{ m.money(job) }}</div>
         {% endif %}
     </div>
     {% endif %}
 
-    {% if job.files %}
-    <div class="flex flex-wrap items-center gap-1.5">
-        {% for file in job.files %}
-        <div class="inline-flex items-center gap-1 bg-gray-850 border border-gray-800 rounded-full pl-2 pr-1 py-0.5">
-            {% if file.kind.value == 'link' %}
-            <a href="{{ file.url }}" target="_blank" rel="noopener"
-               class="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">
-                {{ file.provider or t('prints.index.file_link') }}
-            </a>
-            {% else %}
-            <button type="button" onclick="openViewer('{{ url_for('prints.download_file', file_id=file.id) }}', '{{ file.file_ext }}')"
-                    class="text-xs text-gray-400 hover:text-indigo-300 transition-colors">
-                {{ t('prints.index.view_3d') }}
-            </button>
-            {% endif %}
-            <form method="POST" action="/prints/files/{{ file.id }}/delete" class="inline"
-                  onsubmit="return confirm({{ t('prints.index.delete_file_confirm')|tojson }})">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" aria-label="{{ t('prints.print_form.remove_file_aria') }}"
-                        class="p-0.5 rounded-full text-gray-700 hover:text-red-400 transition-colors">
-                    <svg viewBox="0 0 16 16" fill="currentColor" class="w-3 h-3">
-                        <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
-                    </svg>
-                </button>
-            </form>
-        </div>
-        {% endfor %}
-    </div>
-    {% endif %}
+    {% if job.files %}{{ m.file_chips(job, here, not is_viewer) }}{% endif %}
 
+    {% if not is_viewer %}
     <div class="flex items-center gap-2 pt-1">
         {% if job.status.value == 'printing' %}
-        {{ status_button(job, 'planned', '‹ ' ~ t('prints.index.move_back')) }}
-        {{ status_button(job, 'done', t('prints.index.mark_done') ~ ' ›', primary=True) }}
+        {{ m.status_button(job, 'planned', '‹ ' ~ t('prints.index.move_back'), here) }}
         {% elif job.status.value == 'done' %}
-        {{ status_button(job, 'printing', '‹ ' ~ t('prints.index.reopen')) }}
-        {% else %}
-        {{ status_button(job, 'printing', t('prints.index.start') ~ ' ›', primary=True) }}
+        {{ m.status_button(job, 'printing', '‹ ' ~ t('prints.index.reopen'), here) }}
         {% endif %}
+        {{ m.next_step(job, here) }}
     </div>
+    {% endif %}
 </div>
 {% endmacro %}
 
@@ -130,22 +87,141 @@
 </div>
 {% endmacro %}
 
-<div class="mb-7 flex items-center justify-between">
+<div class="mb-7 flex flex-wrap items-center justify-between gap-3">
     <div>
         <h1 class="text-xl font-bold text-white tracking-tight">{{ t('prints.index.title') }}</h1>
         <p class="text-gray-500 text-sm mt-0.5">
             {% if total == 1 %}{{ t('prints.index.subtitle_one', count=total) }}{% else %}{{ t('prints.index.subtitle_other', count=total) }}{% endif %}
         </p>
     </div>
-    <a href="/prints/new" class="btn-primary">{{ t('prints.index.log_button') }}</a>
+    <div class="flex items-center gap-2">
+        {% if total %}
+        <div class="inline-flex rounded-lg border border-gray-700 overflow-hidden text-xs" role="group" aria-label="{{ t('prints.index.view_label') }}">
+            {% for v in ['list', 'board'] %}
+            <a href="{{ index_url(view=v, page=1) }}"
+               class="px-3 py-1.5 {% if view == v %}bg-gray-800 text-white{% else %}text-gray-400 hover:bg-gray-800/60{% endif %}">{{ t('prints.index.view_' ~ v) }}</a>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% if not is_viewer %}<a href="/prints/new" class="btn-primary">{{ t('prints.index.log_button') }}</a>{% endif %}
+    </div>
 </div>
 
 {% if total %}
+
+{# Overview tiles #}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+    <a href="{{ index_url(view='list', status='planned', page=1) }}" class="card p-4 hover:border-gray-700 transition-colors">
+        <p class="text-xs text-gray-400">{{ t('prints.index.tile_planned') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ stats.planned }}</p>
+    </a>
+    <a href="{{ index_url(view='list', status='printing', page=1) }}" class="card p-4 hover:border-gray-700 transition-colors">
+        <p class="text-xs text-gray-400">{{ t('prints.index.tile_printing') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ stats.printing }}</p>
+    </a>
+    <a href="{{ index_url(view='list', status='open', page=1) }}" class="card p-4 hover:border-gray-700 transition-colors">
+        <p class="text-xs text-gray-400">{{ t('prints.index.tile_reserved') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ stats.open_g|round|int }} g</p>
+        {% if shortages %}
+        <p class="text-xs text-amber-400 mt-1">{{ t('prints.index.tile_short', count=shortages|length) }}</p>
+        {% else %}
+        <p class="text-xs text-gray-600 mt-1">{{ t('prints.index.tile_reserved_hint') }}</p>
+        {% endif %}
+    </a>
+    <a href="{{ index_url(view='list', status='done', period='month', page=1) }}" class="card p-4 hover:border-gray-700 transition-colors">
+        <p class="text-xs text-gray-400">{{ t('prints.index.tile_done_month') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ stats.done_month }}</p>
+        <p class="text-xs text-gray-500 tabular-nums mt-1">
+            {{ stats.done_month_g|round|int }} g{% for cur, val in stats.cost_month.items() %} · {{ "%.2f"|format(val) }} {{ cur }}{% endfor %}
+        </p>
+    </a>
+</div>
+
+{# Search and filters #}
+<form method="GET" class="flex flex-wrap items-center gap-2 mb-4">
+    <input type="hidden" name="view" value="{{ view }}">
+    <input type="hidden" name="status" value="{{ status }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="{{ t('prints.index.search_placeholder') }}"
+           aria-label="{{ t('common.search') }}" class="{{ small_input_cls }} w-full sm:w-64">
+    <select name="period" onchange="this.form.submit()" aria-label="{{ t('prints.index.period_label') }}" class="{{ small_input_cls }}">
+        {% for p in periods %}<option value="{{ p }}" {% if p == period %}selected{% endif %}>{{ t('prints.period.' ~ p) }}</option>{% endfor %}
+    </select>
+    {% if view == 'list' %}
+    <select name="sort" onchange="this.form.submit()" aria-label="{{ t('prints.index.sort_label') }}" class="{{ small_input_cls }}">
+        {% for s in sorts %}<option value="{{ s }}" {% if s == sort %}selected{% endif %}>{{ t('prints.sort.' ~ s) }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit" class="btn-ghost btn-sm">{{ t('common.search') }}</button>
+    {% if q or period != 'all' %}
+    <a href="{{ index_url(q='', period='all', page=1) }}" class="text-xs text-gray-500 hover:text-gray-300">{{ t('prints.index.clear_filters') }}</a>
+    {% endif %}
+</form>
+
+{% if view == 'board' %}
 <div class="flex flex-col sm:flex-row gap-6 items-start overflow-x-auto pb-2">
     {{ column(t('prints.index.column_planned'), planned_jobs, t('prints.index.column_empty')) }}
     {{ column(t('prints.index.column_printing'), printing_jobs, t('prints.index.column_empty')) }}
     {{ column(t('prints.index.column_done'), done_jobs, t('prints.index.column_empty')) }}
 </div>
+{% else %}
+
+<div class="flex flex-wrap items-center gap-2 mb-4">
+    {% for s in statuses %}
+    <a href="{{ index_url(status=s, page=1) }}"
+       class="px-3 py-1.5 rounded-lg text-xs {% if s == status %}bg-indigo-600 text-white{% else %}border border-gray-700 text-gray-400 hover:bg-gray-800{% endif %}">
+        {{ t('prints.filter.' ~ s) }} <span class="tabular-nums {% if s == status %}text-indigo-200{% else %}text-gray-600{% endif %}">{{ status_counts[s] }}</span>
+    </a>
+    {% endfor %}
+</div>
+
+{% if not jobs %}
+<div class="card p-8 text-center">
+    <p class="text-sm text-gray-500">{{ t('prints.index.no_matches') }}</p>
+</div>
+{% else %}
+<div class="card divide-y divide-gray-800">
+    {% for job in jobs %}
+    <div id="job-{{ job.id }}" class="px-5 py-3.5 flex flex-wrap md:flex-nowrap items-center gap-x-4 gap-y-2 hover:bg-gray-850/60">
+        <a href="/prints/{{ job.id }}" class="flex-1 min-w-0 group">
+            <p class="text-sm text-gray-200 truncate group-hover:text-indigo-300 flex items-center gap-2">
+                <span class="truncate">{{ job.print_name or t('prints.index.untitled') }}</span>
+                {% if job.id in shortages %}<span class="badge-amber flex-shrink-0" title="{{ shortages[job.id]|join(', ') }}">{{ t('prints.index.short_badge') }}</span>{% endif %}
+                {% if job.files %}<span class="text-xs text-gray-600 flex-shrink-0" title="{{ t('prints.detail.files') }}">⧉ {{ job.files|length }}</span>{% endif %}
+            </p>
+            <p class="text-xs text-gray-600 mt-0.5 flex items-center gap-1.5">
+                <span class="font-mono">{{ job.job_code }}</span>
+                <span>·</span>
+                <span>{{ m.job_date(job) }}</span>
+                {% if job.external_id %}<span>·</span><span>{{ t('prints.detail.source_printer') }}</span>{% endif %}
+            </p>
+        </a>
+        <div class="flex items-center gap-2 w-32">
+            {{ m.swatches(job) }}
+            <span class="text-xs text-gray-500 truncate">{{ t('prints.index.lines_count', count=job.lines|length) }}</span>
+        </div>
+        <div class="w-20 text-right text-sm text-gray-300 tabular-nums">{{ job.total_used_g|round|int }} g</div>
+        <div class="w-24 text-right text-sm text-gray-400 tabular-nums">{{ m.money(job) }}</div>
+        <div class="w-24">{{ m.status_badge(job) }}</div>
+        <div class="w-28 flex justify-end">
+            {% if not is_viewer %}{{ m.next_step(job, here ~ '#job-' ~ job.id, full=False) }}{% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if pages > 1 %}
+<div class="flex items-center justify-between mt-4 text-xs text-gray-500">
+    <span>{{ t('prints.index.page_info', page=page, pages=pages, count=matching) }}</span>
+    <div class="flex gap-2">
+        {% if page > 1 %}<a href="{{ index_url(page=page - 1) }}" class="btn-ghost btn-sm">‹ {{ t('prints.index.prev') }}</a>{% endif %}
+        {% if page < pages %}<a href="{{ index_url(page=page + 1) }}" class="btn-ghost btn-sm">{{ t('prints.index.next') }} ›</a>{% endif %}
+    </div>
+</div>
+{% endif %}
+{% endif %}
+
+{% endif %}
+
 {% else %}
 <div class="card p-16 text-center">
     <div class="w-14 h-14 rounded-2xl bg-gray-850 border border-gray-800 flex items-center justify-center mx-auto mb-4">
@@ -154,54 +230,10 @@
         </svg>
     </div>
     <p class="text-gray-400 font-medium">{{ t('prints.index.empty') }}</p>
-    <a href="/prints/new" class="inline-block mt-3 text-sm text-indigo-400 hover:text-indigo-300 transition-colors">{{ t('prints.index.log_first') }}</a>
+    {% if not is_viewer %}<a href="/prints/new" class="inline-block mt-3 text-sm text-indigo-400 hover:text-indigo-300 transition-colors">{{ t('prints.index.log_first') }}</a>{% endif %}
 </div>
 {% endif %}
 
-{# 3D viewer modal, opened by openViewer() for uploaded STL/3MF files #}
-<div id="viewer-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-    <div class="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-2xl">
-        <div class="flex items-center justify-between px-5 py-3 border-b border-gray-800">
-            <p class="text-sm font-medium text-gray-200">{{ t('prints.index.view_3d') }}</p>
-            <button type="button" onclick="closeViewer()" class="p-1.5 rounded-lg text-gray-500 hover:text-gray-300 hover:bg-gray-800 transition-colors">
-                <svg viewBox="0 0 16 16" fill="currentColor" class="w-4 h-4">
-                    <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/>
-                </svg>
-            </button>
-        </div>
-        <canvas id="viewer-canvas" class="w-full aspect-square rounded-b-2xl bg-gray-950"></canvas>
-    </div>
-</div>
-
-<script type="importmap">
-{
-    "imports": {
-        "three": "{{ url_for('static', filename='js/vendor/three/three.module.js') }}",
-        "three/addons/": "{{ url_for('static', filename='js/vendor/three/addons/') }}"
-    }
-}
-</script>
-<script>
-let activeViewer = null;
-
-async function openViewer(fileUrl, ext) {
-    if (activeViewer) {
-        activeViewer.dispose();
-        activeViewer = null;
-    }
-    document.getElementById('viewer-modal').classList.remove('hidden');
-    const { initViewer } = await import("{{ url_for('static', filename='js/print-viewer.js', v=viewer_js_version) }}");
-    const canvas = document.getElementById('viewer-canvas');
-    activeViewer = initViewer(canvas, fileUrl, ext);
-}
-
-function closeViewer() {
-    document.getElementById('viewer-modal').classList.add('hidden');
-    if (activeViewer) {
-        activeViewer.dispose();
-        activeViewer = null;
-    }
-}
-</script>
+{% if view == 'board' %}{% include 'prints/_viewer.html' %}{% endif %}
 
 {% endblock %}

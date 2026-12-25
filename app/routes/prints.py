@@ -19,12 +19,24 @@ from app.models.user import User, UserRole
 from app.models.print_job import PrintJob, PrintJobLine, PrintJobFile, PrintFileKind, PrintJobStatus
 from app.pricing import spool_price_options, usage_cost
 from app.print_job_service import (
-    create_print_job, deduct_filament, restore_filament, find_insufficient_lines,
+    board_stats, create_print_job, deduct_filament, filament_shortages, find_insufficient_lines,
+    job_date, restore_filament,
 )
 
 prints_bp = Blueprint("prints", __name__, url_prefix="/prints")
 
 _DONE_COLUMN_LIMIT = 50
+_PAGE_SIZE = 50
+_VIEWS = ("list", "board")
+_STATUS_FILTERS = ("all", "open", "planned", "printing", "done")
+_PERIODS = ("all", "30d", "month", "year")
+_SORT_KEYS = {
+    "newest": (job_date, True),
+    "oldest": (job_date, False),
+    "name": (lambda j: (j.print_name or "").lower(), False),
+    "weight": (lambda j: j.total_used_g, True),
+    "cost": (lambda j: j.total_cost or 0, True),
+}
 _VIEWER_JS_PATH = Path(__file__).resolve().parent.parent / "static" / "js" / "print-viewer.js"
 
 
@@ -180,31 +192,124 @@ def write_required(f):
     return wrapper
 
 
+def _job_options() -> list:
+    return [
+        selectinload(PrintJob.lines).selectinload(PrintJobLine.spool).selectinload(Spool.filament_product),
+        selectinload(PrintJob.files),
+    ]
+
+
+def _arg(name: str, allowed) -> str:
+    value = request.args.get(name, "")
+    return value if value in allowed else next(iter(allowed))
+
+
+def _period_start(period: str, now: datetime.datetime) -> datetime.datetime | None:
+    if period == "30d":
+        return now - datetime.timedelta(days=30)
+    if period == "month":
+        return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if period == "year":
+        return now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+    return None
+
+
+def _matches_query(job: PrintJob, query: str) -> bool:
+    fields = [job.print_name, job.job_code, job.notes]
+    fields += [line.spool_code for line in job.lines] + [line.product_name for line in job.lines]
+    return any(query in (value or "").lower() for value in fields)
+
+
+def _matches_status(job: PrintJob, status: str) -> bool:
+    if status == "all":
+        return True
+    if status == "open":
+        return job.status != PrintJobStatus.done
+    return job.status.value == status
+
+
+def _next_url(form, job_id: int) -> str:
+    """Page that sent the form (list, board or detail), falling back to the job's detail page."""
+    target = form.get("next", "")
+    if target.startswith("/prints") and not target.startswith("//"):
+        return target
+    return url_for("prints.detail", job_id=job_id)
+
+
 @prints_bp.get("/")
 @login_required
 async def index():
     async with get_db() as session:
         jobs = (await session.execute(
-            select(PrintJob)
-            .options(selectinload(PrintJob.lines), selectinload(PrintJob.files))
-            .order_by(PrintJob.created_at.asc())
+            select(PrintJob).options(*_job_options()).order_by(PrintJob.created_at.asc())
         )).scalars().all()
 
-    planned_jobs = [j for j in jobs if j.status == PrintJobStatus.planned]
-    printing_jobs = [j for j in jobs if j.status == PrintJobStatus.printing]
-    done_jobs = sorted(
-        (j for j in jobs if j.status == PrintJobStatus.done),
-        key=lambda j: j.completed_at or j.created_at,
-        reverse=True,
-    )[:_DONE_COLUMN_LIMIT]
+    now = datetime.datetime.utcnow()
+    view = _arg("view", _VIEWS)
+    status = _arg("status", _STATUS_FILTERS)
+    period = _arg("period", _PERIODS)
+    sort = _arg("sort", _SORT_KEYS)
+    query = request.args.get("q", "").strip()
 
+    visible = list(jobs)
+    if query:
+        visible = [j for j in visible if _matches_query(j, query.lower())]
+    if (start := _period_start(period, now)) is not None:
+        visible = [j for j in visible if job_date(j) >= start]
+
+    context = {
+        "viewer_js_version": _viewer_js_version(),
+        "view": view, "status": status, "period": period, "sort": sort, "q": query,
+        "statuses": _STATUS_FILTERS, "periods": _PERIODS, "sorts": tuple(_SORT_KEYS),
+        "status_counts": {f: sum(1 for j in visible if _matches_status(j, f)) for f in _STATUS_FILTERS},
+        "stats": board_stats(jobs, now), "shortages": filament_shortages(jobs),
+        "total": len(jobs),
+    }
+
+    if view == "board":
+        return await render_template(
+            "prints/index.html",
+            planned_jobs=[j for j in visible if j.status == PrintJobStatus.planned],
+            printing_jobs=[j for j in visible if j.status == PrintJobStatus.printing],
+            done_jobs=sorted(
+                (j for j in visible if j.status == PrintJobStatus.done), key=job_date, reverse=True,
+            )[:_DONE_COLUMN_LIMIT],
+            **context,
+        )
+
+    visible = [j for j in visible if _matches_status(j, status)]
+    key, reverse = _SORT_KEYS[sort]
+    visible.sort(key=key, reverse=reverse)
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except ValueError:
+        page = 1
+    pages = max(1, -(-len(visible) // _PAGE_SIZE))
+    page = min(page, pages)
     return await render_template(
         "prints/index.html",
+        jobs=visible[(page - 1) * _PAGE_SIZE:page * _PAGE_SIZE],
+        matching=len(visible), page=page, pages=pages,
+        **context,
+    )
+
+
+@prints_bp.get("/<int:job_id>")
+@login_required
+async def detail(job_id: int):
+    async with get_db() as session:
+        job = await session.get(PrintJob, job_id, options=_job_options())
+        if not job:
+            abort(404)
+        open_jobs = (await session.execute(
+            select(PrintJob).options(*_job_options()).where(PrintJob.status != PrintJobStatus.done)
+        )).scalars().all()
+
+    return await render_template(
+        "prints/detail.html",
+        job=job,
+        shortage=filament_shortages(open_jobs).get(job.id, []),
         viewer_js_version=_viewer_js_version(),
-        planned_jobs=planned_jobs,
-        printing_jobs=printing_jobs,
-        done_jobs=done_jobs,
-        total=len(jobs),
     )
 
 
@@ -269,9 +374,10 @@ async def new_print():
             session.add(line)
 
         await _save_files(session, job.id, file_rows)
+        new_id = job.id
 
     await flash(t("prints.flash.logged"), "success")
-    return redirect(url_for("prints.index"))
+    return redirect(url_for("prints.detail", job_id=new_id))
 
 
 @prints_bp.route("/<int:job_id>/edit", methods=["GET", "POST"])
@@ -294,7 +400,7 @@ async def edit_print(job_id: int):
             abort(404)
         if job.status == PrintJobStatus.done:
             await flash(t("prints.validation.cannot_edit_done"), "error")
-            return redirect(url_for("prints.index", _anchor=f"job-{job.id}"))
+            return redirect(url_for("prints.detail", job_id=job.id))
 
         active_spools = (await session.execute(
             select(Spool)
@@ -354,7 +460,7 @@ async def edit_print(job_id: int):
         await _save_files(session, job.id, file_rows)
 
     await flash(t("prints.flash.updated"), "success")
-    return redirect(url_for("prints.index", _anchor=f"job-{job_id}"))
+    return redirect(url_for("prints.detail", job_id=job_id))
 
 
 @prints_bp.post("/<int:job_id>/delete")
@@ -411,7 +517,7 @@ async def update_status(job_id: int):
                     t("prints.validation.insufficient_at_done", codes=", ".join(insufficient)),
                     "error",
                 )
-                return redirect(url_for("prints.index", _anchor=f"job-{job_id}"))
+                return redirect(_next_url(form, job_id))
             deduct_filament(job)
             job.completed_at = datetime.datetime.utcnow()
         elif old_status == PrintJobStatus.done and new_status != PrintJobStatus.done:
@@ -421,7 +527,7 @@ async def update_status(job_id: int):
         job.status = new_status
 
     await flash(t("prints.flash.status_updated"), "success")
-    return redirect(url_for("prints.index", _anchor=f"job-{job_id}"))
+    return redirect(_next_url(form, job_id))
 
 
 @prints_bp.get("/files/<int:file_id>/download")
@@ -462,4 +568,4 @@ async def delete_file(file_id: int):
     await flash(t("prints.flash.file_deleted"), "success")
     if redirect_to_edit:
         return redirect(url_for("prints.edit_print", job_id=job_id))
-    return redirect(url_for("prints.index", _anchor=f"job-{job_id}"))
+    return redirect(_next_url(form, job_id))

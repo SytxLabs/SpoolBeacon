@@ -571,7 +571,7 @@ manufacturers:
     website_invalid: Website must start with http:// or https://.
 prints:
   index:
-    title: Print Board
+    title: Print Jobs
     subtitle_one: '{count} print job'
     subtitle_other: '{count} print jobs'
     log_button: + New Print Job
@@ -591,6 +591,63 @@ prints:
     reopen: Reopen
     mark_done: Mark done
     start: Start
+    view_label: View
+    view_list: List
+    view_board: Board
+    tile_planned: Planned
+    tile_printing: Printing
+    tile_reserved: Filament for open jobs
+    tile_reserved_hint: Deducted when a job is marked done
+    tile_short: '{count} job(s) short of filament'
+    tile_done_month: Done this month
+    search_placeholder: Search name, code, spool, notes…
+    period_label: Period
+    sort_label: Sort
+    clear_filters: Clear filters
+    no_matches: No print jobs match these filters.
+    shortage: 'Not enough filament for all open jobs on: {codes}'
+    short_badge: filament short
+    lines_count: '{count} filament(s)'
+    page_info: 'Page {page} of {pages} · {count} jobs'
+    prev: Previous
+    next: Next
+  status:
+    planned: Planned
+    printing: Printing
+    done: Done
+  filter:
+    all: All
+    open: Open
+    planned: Planned
+    printing: Printing
+    done: Done
+  period:
+    all: All time
+    30d: Last 30 days
+    month: This month
+    year: This year
+  sort:
+    newest: Newest first
+    oldest: Oldest first
+    name: Name
+    weight: Filament (most)
+    cost: Cost (highest)
+  detail:
+    filament: Filament
+    deducted: Deducted from the spools
+    reserved: Reserved, deducted when done
+    cost: Filament cost
+    created: Created
+    completed: Completed
+    filaments: Filaments
+    spool_remaining: '{grams} g left on spool'
+    spool_deleted: spool deleted
+    no_lines: No filament lines.
+    files: Files
+    no_files: No files.
+    download: Download
+    source_printer: Reported by printer
+    shortage_hint: Other open jobs use the same spools. Check the amounts or swap a spool before printing.
   print_form:
     title: New Print Job
     new: New

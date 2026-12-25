@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% import 'prints/_macros.html' as m with context %}
+{% block title %}{{ job.print_name or t('prints.index.untitled') }} – SpoolBeacon{% endblock %}
+
+{% block content %}
+{% set here = url_for('prints.detail', job_id=job.id) %}
+{% set editable = not is_viewer %}
+
+<div class="mb-7 flex flex-wrap items-start justify-between gap-3">
+    <div class="min-w-0">
+        <a href="/prints/" class="text-xs text-gray-500 hover:text-gray-300">← {{ t('prints.index.title') }}</a>
+        <h1 class="text-xl font-bold text-white tracking-tight mt-1 flex items-center gap-2">
+            <span class="truncate">{{ job.print_name or t('prints.index.untitled') }}</span>
+            {{ m.status_badge(job) }}
+        </h1>
+        <p class="text-gray-500 text-sm mt-0.5 font-mono">{{ job.job_code }}</p>
+    </div>
+    {% if editable %}
+    <div class="flex flex-wrap items-center gap-2">
+        {% if job.status.value == 'printing' %}
+        {{ m.status_button(job, 'planned', '‹ ' ~ t('prints.index.move_back'), here, full=False) }}
+        {% elif job.status.value == 'done' %}
+        {{ m.status_button(job, 'printing', '‹ ' ~ t('prints.index.reopen'), here, full=False) }}
+        {% endif %}
+        {{ m.next_step(job, here, full=False) }}
+        {% if job.status.value != 'done' %}
+        <a href="/prints/{{ job.id }}/edit" class="btn-ghost btn-sm">{{ t('common.edit') }}</a>
+        {% endif %}
+        <form method="POST" action="/prints/{{ job.id }}/delete"
+              onsubmit="return confirm({{ t('prints.index.delete_confirm')|tojson }})">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-ghost btn-sm">{{ t('common.delete') }}</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+{% if shortage %}
+<div class="card p-4 mb-6 border-amber-900/60">
+    <p class="text-sm text-amber-300">{{ t('prints.index.shortage', codes=shortage|join(', ')) }}</p>
+    <p class="text-xs text-gray-500 mt-0.5">{{ t('prints.detail.shortage_hint') }}</p>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+    <div class="card p-4">
+        <p class="text-xs text-gray-400">{{ t('prints.detail.filament') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ job.total_used_g|round|int }} g</p>
+        <p class="text-xs text-gray-600 mt-1">{% if job.status.value == 'done' %}{{ t('prints.detail.deducted') }}{% else %}{{ t('prints.detail.reserved') }}{% endif %}</p>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs text-gray-400">{{ t('prints.detail.cost') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ m.money(job) }}</p>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs text-gray-400">{{ t('prints.detail.created') }}</p>
+        <p class="text-sm text-gray-200 tabular-nums mt-1">{{ job.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs text-gray-400">{{ t('prints.detail.completed') }}</p>
+        <p class="text-sm text-gray-200 tabular-nums mt-1">{{ job.completed_at.strftime('%d.%m.%Y %H:%M') if job.completed_at else '–' }}</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 card p-5">
+        <div class="pb-3 border-b border-gray-800 mb-1">
+            <p class="text-sm font-medium text-gray-200">{{ t('prints.detail.filaments') }}</p>
+        </div>
+        <div class="divide-y divide-gray-800">
+            {% for line in job.lines %}
+            {% set product = line.spool.filament_product if line.spool else none %}
+            <div class="py-3 flex items-center gap-3">
+                <span class="w-4 h-4 rounded-full flex-shrink-0 bg-gray-700"
+                      {% if product and product.color_hex %}style="background: {% if product.color_hex_2 %}linear-gradient(135deg, {{ product.color_hex }} 50%, {{ product.color_hex_2 }} 50%){% else %}{{ product.color_hex }}{% endif %}"{% endif %}></span>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-gray-200 truncate">{{ line.product_name }}</p>
+                    <p class="text-xs text-gray-600">
+                        {% if line.spool %}<a href="/inventory/{{ line.spool.filament_product_id }}" class="font-mono hover:text-indigo-400">{{ line.spool_code }}</a>
+                        · {{ t('prints.detail.spool_remaining', grams=line.spool.remaining_weight_g|round|int) }}
+                        {% else %}<span class="font-mono">{{ line.spool_code }}</span> · {{ t('prints.detail.spool_deleted') }}{% endif %}
+                    </p>
+                </div>
+                <div class="text-right tabular-nums">
+                    <p class="text-sm {% if line.spool_code in shortage %}text-amber-400{% else %}text-gray-200{% endif %}">{{ line.used_g|round(1) }} g</p>
+                    <p class="text-xs text-gray-500">{% if line.cost is not none %}{{ "%.2f"|format(line.cost) }} {{ line.currency }}{% else %}–{% endif %}</p>
+                </div>
+            </div>
+            {% else %}
+            <p class="py-3 text-sm text-gray-500">{{ t('prints.detail.no_lines') }}</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="space-y-6">
+        <div class="card p-5">
+            <div class="pb-3 border-b border-gray-800 mb-3">
+                <p class="text-sm font-medium text-gray-200">{{ t('prints.detail.files') }}</p>
+            </div>
+            {% if job.files %}{{ m.file_chips(job, here, editable) }}
+            {% else %}<p class="text-xs text-gray-600">{{ t('prints.detail.no_files') }}</p>{% endif %}
+        </div>
+        <div class="card p-5">
+            <div class="pb-3 border-b border-gray-800 mb-3">
+                <p class="text-sm font-medium text-gray-200">{{ t('common.notes') }}</p>
+            </div>
+            <p class="text-sm text-gray-400 whitespace-pre-line">{{ job.notes or '–' }}</p>
+        </div>
+        {% if job.external_id %}
+        <div class="card p-5">
+            <p class="text-xs text-gray-400">{{ t('prints.detail.source_printer') }}</p>
+            <p class="text-xs text-gray-500 font-mono mt-1 break-all">{{ job.external_id }}</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% include 'prints/_viewer.html' %}
+
+{% endblock %}

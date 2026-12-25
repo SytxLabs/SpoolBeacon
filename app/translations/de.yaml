@@ -571,7 +571,7 @@ manufacturers:
     website_invalid: Website muss mit http:// oder https:// beginnen.
 prints:
   index:
-    title: Druck-Board
+    title: Druckaufträge
     subtitle_one: '{count} Druckauftrag'
     subtitle_other: '{count} Druckaufträge'
     log_button: + Neuer Druckauftrag
@@ -591,6 +591,63 @@ prints:
     reopen: Erneut öffnen
     mark_done: Fertig markieren
     start: Starten
+    view_label: Ansicht
+    view_list: Liste
+    view_board: Board
+    tile_planned: Geplant
+    tile_printing: Im Druck
+    tile_reserved: Filament für offene Aufträge
+    tile_reserved_hint: Wird abgezogen, sobald ein Auftrag fertig ist
+    tile_short: '{count} Auftrag/Aufträge ohne genug Filament'
+    tile_done_month: Fertig diesen Monat
+    search_placeholder: Name, Code, Spule, Notizen suchen…
+    period_label: Zeitraum
+    sort_label: Sortierung
+    clear_filters: Filter zurücksetzen
+    no_matches: Keine Druckaufträge für diese Filter.
+    shortage: 'Nicht genug Filament für alle offenen Aufträge auf: {codes}'
+    short_badge: Filament knapp
+    lines_count: '{count} Filament(e)'
+    page_info: 'Seite {page} von {pages} · {count} Aufträge'
+    prev: Zurück
+    next: Weiter
+  status:
+    planned: Geplant
+    printing: Im Druck
+    done: Fertig
+  filter:
+    all: Alle
+    open: Offen
+    planned: Geplant
+    printing: Im Druck
+    done: Fertig
+  period:
+    all: Gesamter Zeitraum
+    30d: Letzte 30 Tage
+    month: Dieser Monat
+    year: Dieses Jahr
+  sort:
+    newest: Neueste zuerst
+    oldest: Älteste zuerst
+    name: Name
+    weight: Filament (meiste)
+    cost: Kosten (höchste)
+  detail:
+    filament: Filament
+    deducted: Von den Spulen abgezogen
+    reserved: Reserviert, wird bei Fertig abgezogen
+    cost: Filamentkosten
+    created: Erstellt
+    completed: Fertiggestellt
+    filaments: Filamente
+    spool_remaining: '{grams} g auf der Spule übrig'
+    spool_deleted: Spule gelöscht
+    no_lines: Keine Filamentpositionen.
+    files: Dateien
+    no_files: Keine Dateien.
+    download: Herunterladen
+    source_printer: Vom Drucker gemeldet
+    shortage_hint: Andere offene Aufträge nutzen dieselben Spulen. Mengen prüfen oder Spule tauschen, bevor du druckst.
   print_form:
     title: Neuer Druckauftrag
     new: Neu

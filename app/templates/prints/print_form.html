@@ -163,7 +163,7 @@
                        active:scale-[0.99] transition-transform">
             {{ t('prints.print_form.save_changes_button') if editing else t('prints.print_form.save_button') }}
         </button>
-        <a href="/prints/" class="btn-ghost justify-center py-3.5 sm:py-2 text-base sm:text-sm">{{ t('common.cancel') }}</a>
+        <a href="{{ url_for('prints.detail', job_id=job.id) if editing else '/prints/' }}" class="btn-ghost justify-center py-3.5 sm:py-2 text-base sm:text-sm">{{ t('common.cancel') }}</a>
     </div>
 </form>
 
