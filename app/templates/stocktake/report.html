@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ t('stocktake.report.title') }} – {{ stocktake.name }}</title>
+    <style>
+        :root { color-scheme: light; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #f3f4f6; color: #111827; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+        .page { max-width: 1100px; margin: 24px auto; background: #fff; padding: 32px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+        .toolbar { max-width: 1100px; margin: 16px auto 0; display: flex; gap: 8px; justify-content: flex-end; padding: 0 16px; }
+        .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; color: #111827; font-size: 13px; text-decoration: none; cursor: pointer; }
+        .btn-primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+        h1 { font-size: 20px; margin: 0 0 4px; }
+        h2 { font-size: 14px; margin: 28px 0 8px; text-transform: uppercase; letter-spacing: .04em; color: #4b5563; }
+        .meta { color: #6b7280; }
+        .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+        .tile { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; }
+        .tile .label { color: #6b7280; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+        .tile .value { font-size: 16px; font-weight: 600; margin-top: 2px; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
+        th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; background: #f9fafb; }
+        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        tfoot td { font-weight: 600; border-top: 2px solid #111827; border-bottom: none; }
+        .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+        .neg { color: #b91c1c; }
+        .pos { color: #047857; }
+        .muted { color: #9ca3af; }
+        .tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; background: #f3f4f6; }
+        .tag-missing { background: #fee2e2; color: #991b1b; }
+        .tag-counted { background: #d1fae5; color: #065f46; }
+        .note { margin-top: 24px; color: #6b7280; font-size: 12px; }
+        .signature { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 48px; }
+        .signature div { border-top: 1px solid #111827; padding-top: 4px; color: #6b7280; font-size: 12px; }
+        @media (max-width: 700px) {
+            .page { margin: 0; border-radius: 0; padding: 16px; }
+            .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media print {
+            body { background: #fff; }
+            .toolbar { display: none; }
+            .page { margin: 0; padding: 0; box-shadow: none; max-width: none; }
+            tr { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+
+{% macro money(values) -%}
+{% for cur, val in values.items() %}{% if not loop.first %} · {% endif %}{{ "%.2f"|format(val) }} {{ cur }}{% else %}–{% endfor %}
+{%- endmacro %}
+
+<div class="toolbar">
+    <a href="/stocktake/{{ stocktake.id }}" class="btn">{{ t('common.back') }}</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()">{{ t('stocktake.report.print_button') }}</button>
+</div>
+
+<div class="page">
+    <h1>{{ t('stocktake.report.title') }}: {{ stocktake.name }}</h1>
+    <p class="meta">
+        {{ t('stocktake.detail.started_at', date=stocktake.created_at.strftime('%d.%m.%Y %H:%M')) }}
+        {% if stocktake.completed_at %} · {{ t('stocktake.detail.completed_at', date=stocktake.completed_at.strftime('%d.%m.%Y %H:%M')) }}
+        {% else %} · <strong>{{ t('stocktake.report.not_completed') }}</strong>{% endif %}
+        · {{ t('stocktake.report.printed_at', date=printed_at.strftime('%d.%m.%Y %H:%M')) }}
+    </p>
+    {% if stocktake.notes %}<p>{{ stocktake.notes }}</p>{% endif %}
+
+    <div class="tiles">
+        <div class="tile">
+            <div class="label">{{ t('stocktake.report.spools') }}</div>
+            <div class="value">{{ summary.total - summary.counts.missing }}</div>
+            <div class="meta">{{ summary.counts.counted }} {{ t('stocktake.result.counted') }} · {{ summary.counts.missing }} {{ t('stocktake.result.missing') }} · {{ summary.counts.pending }} {{ t('stocktake.result.pending') }}</div>
+        </div>
+        <div class="tile">
+            <div class="label">{{ t('stocktake.detail.weight') }}</div>
+            <div class="value">{{ "%.2f"|format(summary.actual_g / 1000) }} kg</div>
+            <div class="meta">{{ t('stocktake.detail.col_book') }}: {{ "%.2f"|format(summary.expected_g / 1000) }} kg</div>
+        </div>
+        <div class="tile">
+            <div class="label">{{ t('stocktake.detail.difference') }}</div>
+            <div class="value {% if summary.difference_g < 0 %}neg{% elif summary.difference_g > 0 %}pos{% endif %}">{{ "%+.0f"|format(summary.difference_g) }} g</div>
+            <div class="meta">{% if summary.extra %}{{ summary.extra }} {{ t('stocktake.detail.extra') }}{% endif %}</div>
+        </div>
+        <div class="tile">
+            <div class="label">{{ t('stocktake.detail.value') }}</div>
+            <div class="value">{{ money(summary['values']) }}</div>
+            <div class="meta">{% if stocktake.is_open %}{{ t('stocktake.detail.value_live') }}{% else %}{{ t('stocktake.detail.value_frozen') }}{% endif %}</div>
+        </div>
+    </div>
+
+    <h2>{{ t('stocktake.report.by_material') }}</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>{{ t('stocktake.report.col_material') }}</th>
+                <th class="num">{{ t('stocktake.report.spools') }}</th>
+                <th class="num">{{ t('stocktake.detail.weight') }}</th>
+                <th class="num">{{ t('stocktake.detail.value') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for name, mat in summary.materials.items() %}
+            <tr>
+                <td>{{ name }}</td>
+                <td class="num">{{ mat.spools }}</td>
+                <td class="num">{{ "%.2f"|format(mat.actual_g / 1000) }} kg</td>
+                <td class="num">{{ money(mat['values']) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <td>{{ t('stocktake.report.total') }}</td>
+                <td class="num">{{ summary.total - summary.counts.missing }}</td>
+                <td class="num">{{ "%.2f"|format(summary.actual_g / 1000) }} kg</td>
+                <td class="num">{{ money(summary['values']) }}</td>
+            </tr>
+        </tfoot>
+    </table>
+    </div>
+
+    <h2>{{ t('stocktake.report.spool_list') }}</h2>
+    <div class="table-wrap">
+    <table>
+        <thead>
+            <tr>
+                <th>{{ t('stocktake.report.col_code') }}</th>
+                <th>{{ t('stocktake.report.col_product') }}</th>
+                <th>{{ t('stocktake.detail.location') }}</th>
+                <th>{{ t('common.status') }}</th>
+                <th class="num">{{ t('stocktake.detail.col_book') }}</th>
+                <th class="num">{{ t('stocktake.detail.col_counted') }}</th>
+                <th class="num">{{ t('stocktake.detail.difference') }}</th>
+                <th class="num">{{ t('stocktake.report.col_per_kg') }}</th>
+                <th class="num">{{ t('stocktake.detail.col_value') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            {% set per_kg, currency = prices[item.id] %}
+            {% set book = item.spool.remaining_weight_g if (stocktake.is_open and item.result.value == 'pending' and item.spool) else item.expected_g %}
+            {% set actual = book if item.result.value == 'pending' else item.actual_g %}
+            <tr>
+                <td class="mono">{{ item.spool_code }}{% if item.found_extra %} <span class="tag">{{ t('stocktake.detail.extra_badge') }}</span>{% endif %}</td>
+                <td>{{ item.product_name or '–' }}</td>
+                <td>{{ item.storage_location or '–' }}</td>
+                <td><span class="tag tag-{{ item.result.value }}">{{ t('stocktake.result.' ~ item.result.value) }}</span></td>
+                <td class="num">{{ book|round|int }} g</td>
+                <td class="num">{% if item.result.value == 'pending' %}<span class="muted">–</span>{% else %}{{ item.actual_g|round|int }} g{% endif %}</td>
+                <td class="num {% if item.difference_g and item.difference_g < 0 %}neg{% elif item.difference_g %}pos{% endif %}">{% if item.difference_g %}{{ "%+.0f"|format(item.difference_g) }} g{% else %}<span class="muted">–</span>{% endif %}</td>
+                <td class="num">{% if per_kg is not none %}{{ "%.2f"|format(per_kg) }} {{ currency }}{% else %}<span class="muted">–</span>{% endif %}</td>
+                <td class="num">{% if per_kg is not none %}{{ "%.2f"|format(actual * per_kg / 1000) }} {{ currency }}{% else %}<span class="muted">–</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+    <p class="note">{{ t('stocktake.report.valuation_note') }}</p>
+
+    <div class="signature">
+        <div>{{ t('stocktake.report.sign_date') }}</div>
+        <div>{{ t('stocktake.report.sign_name') }}</div>
+    </div>
+</div>
+
+</body>
+</html>

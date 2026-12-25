@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ t('stocktake.index.title') }} – SpoolBeacon{% endblock %}
+
+{% set input_cls = "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30" %}
+
+{% block content %}
+
+<div class="mb-7">
+    <h1 class="text-xl font-bold text-white tracking-tight">{{ t('stocktake.index.title') }}</h1>
+    <p class="text-gray-500 text-sm mt-0.5">{{ t('stocktake.index.subtitle') }}</p>
+</div>
+
+{% if not is_viewer and not has_open %}
+<div class="card p-5 mb-6">
+    <div class="pb-3 border-b border-gray-800 mb-4">
+        <p class="text-sm font-medium text-gray-200">{{ t('stocktake.index.new_title') }}</p>
+    </div>
+    <form method="POST" action="/stocktake/new" class="space-y-4">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+                <label for="st-name" class="block text-xs text-gray-400 mb-1.5">{{ t('common.name') }} <span class="text-red-500">*</span></label>
+                <input type="text" id="st-name" name="name" required maxlength="100" value="{{ default_name }}" class="{{ input_cls }}">
+            </div>
+            <div>
+                <label for="st-notes" class="block text-xs text-gray-400 mb-1.5">{{ t('common.notes') }} ({{ t('common.optional') }})</label>
+                <input type="text" id="st-notes" name="notes" class="{{ input_cls }}">
+            </div>
+        </div>
+        <p class="text-xs text-gray-600">{{ t('stocktake.index.new_hint', count=in_stock) }}</p>
+        <button type="submit" class="btn-primary">{{ t('stocktake.index.start_button') }}</button>
+    </form>
+</div>
+{% endif %}
+
+{% if not stocktakes %}
+<div class="card p-8 text-center">
+    <p class="text-sm text-gray-500">{{ t('stocktake.index.empty') }}</p>
+</div>
+{% else %}
+<div class="card divide-y divide-gray-800">
+    {% for st, item_count in stocktakes %}
+    <a href="/stocktake/{{ st.id }}" class="flex items-center justify-between gap-3 px-5 py-4 hover:bg-white/[0.015] transition-colors">
+        <div class="min-w-0">
+            <p class="text-sm font-medium text-gray-200 truncate">{{ st.name }}</p>
+            <p class="text-xs text-gray-600 mt-0.5">
+                {{ st.created_at.strftime('%d.%m.%Y') }}{% if st.completed_at %} – {{ st.completed_at.strftime('%d.%m.%Y') }}{% endif %}
+                · {{ t('stocktake.index.spool_count', count=item_count) }}
+            </p>
+        </div>
+        {% if st.is_open %}
+        <span class="badge-amber">{{ t('stocktake.status.open') }}</span>
+        {% else %}
+        <span class="badge-green">{{ t('stocktake.status.completed') }}</span>
+        {% endif %}
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% endblock %}

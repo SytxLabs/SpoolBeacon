@@ -10,6 +10,7 @@ from .scale_reading import ScaleReading
 from .shop_rule import ShopRule
 from .shoplink import ShopLink
 from .spool import Spool, SpoolStatus, StorageStatus
+from .stocktake import Stocktake, StocktakeItem, StocktakeResult, StocktakeStatus
 from .user import User, UserRole
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "ApiKey",
     "Printer", "PrinterSlot",
     "ScaleReading",
+    "Stocktake", "StocktakeItem", "StocktakeResult", "StocktakeStatus",
 ]

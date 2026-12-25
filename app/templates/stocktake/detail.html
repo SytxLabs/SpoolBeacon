@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}{{ stocktake.name }} – SpoolBeacon{% endblock %}
+
+{% set input_cls = "w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30" %}
+{% set small_input_cls = "bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500" %}
+{% set editable = stocktake.is_open and not is_viewer %}
+{% set location_arg = ('&location=' ~ ((location or '__none__')|urlencode)) if location is not none else '' %}
+{% set query = '?filter=' ~ flt ~ location_arg %}
+
+{% macro money(values) -%}
+{% for cur, val in values.items() %}{% if not loop.first %} · {% endif %}{{ "%.2f"|format(val) }} {{ cur }}{% else %}–{% endfor %}
+{%- endmacro %}
+
+{% block content %}
+
+<div class="mb-7 flex flex-wrap items-start justify-between gap-3">
+    <div>
+        <a href="/stocktake/" class="text-xs text-gray-500 hover:text-gray-300">← {{ t('stocktake.index.title') }}</a>
+        <h1 class="text-xl font-bold text-white tracking-tight mt-1 flex items-center gap-2">
+            {{ stocktake.name }}
+            {% if stocktake.is_open %}<span class="badge-amber">{{ t('stocktake.status.open') }}</span>
+            {% else %}<span class="badge-green">{{ t('stocktake.status.completed') }}</span>{% endif %}
+        </h1>
+        <p class="text-gray-500 text-sm mt-0.5">
+            {{ t('stocktake.detail.started_at', date=stocktake.created_at.strftime('%d.%m.%Y %H:%M')) }}
+            {% if stocktake.completed_at %} · {{ t('stocktake.detail.completed_at', date=stocktake.completed_at.strftime('%d.%m.%Y %H:%M')) }}{% endif %}
+        </p>
+        {% if stocktake.notes %}<p class="text-gray-400 text-sm mt-1">{{ stocktake.notes }}</p>{% endif %}
+    </div>
+    <div class="flex items-center gap-2">
+        <a href="/stocktake/{{ stocktake.id }}/report" class="btn-primary">{{ t('stocktake.detail.report_button') }}</a>
+        {% if not is_viewer %}
+        <form method="POST" action="/stocktake/{{ stocktake.id }}/delete"
+              onsubmit="return confirm({{ t('stocktake.detail.delete_confirm')|tojson }})">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-ghost">{{ t('common.delete') }}</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+{# Progress and totals #}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+    <div class="card p-4">
+        <p class="text-xs text-gray-400">{{ t('stocktake.detail.progress') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ summary.done }} / {{ summary.total }}</p>
+        <div class="h-1.5 bg-gray-800 rounded-full mt-2 overflow-hidden">
+            <div class="h-full bg-indigo-500 rounded-full" style="width: {{ (summary.done / summary.total * 100) if summary.total else 0 }}%"></div>
+        </div>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs text-gray-400">{{ t('stocktake.detail.results') }}</p>
+        <p class="text-sm text-gray-200 mt-1 tabular-nums">
+            <span class="text-emerald-400">{{ summary.counts.counted }}</span> {{ t('stocktake.result.counted') }}<br>
+            <span class="text-red-400">{{ summary.counts.missing }}</span> {{ t('stocktake.result.missing') }}<br>
+            <span class="text-gray-400">{{ summary.counts.pending }}</span> {{ t('stocktake.result.pending') }}
+            {% if summary.extra %}<br><span class="text-amber-400">{{ summary.extra }}</span> {{ t('stocktake.detail.extra') }}{% endif %}
+        </p>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs text-gray-400">{{ t('stocktake.detail.weight') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ "%.2f"|format(summary.actual_g / 1000) }} kg</p>
+        <p class="text-xs tabular-nums mt-1 {% if summary.difference_g < 0 %}text-red-400{% elif summary.difference_g > 0 %}text-emerald-400{% else %}text-gray-500{% endif %}">
+            {{ t('stocktake.detail.difference') }}: {{ "%+.0f"|format(summary.difference_g) }} g
+        </p>
+    </div>
+    <div class="card p-4">
+        <p class="text-xs text-gray-400">{{ t('stocktake.detail.value') }}</p>
+        <p class="text-lg font-semibold text-white tabular-nums mt-1">{{ money(summary['values']) }}</p>
+        <p class="text-xs text-gray-600 mt-1">{% if stocktake.is_open %}{{ t('stocktake.detail.value_live') }}{% else %}{{ t('stocktake.detail.value_frozen') }}{% endif %}</p>
+    </div>
+</div>
+
+{% if editable %}
+{# Scan / quick count #}
+<div class="card p-5 mb-6">
+    <div class="pb-3 border-b border-gray-800 mb-4">
+        <p class="text-sm font-medium text-gray-200">{{ t('stocktake.detail.scan_title') }}</p>
+    </div>
+    <form method="POST" action="/stocktake/{{ stocktake.id }}/scan{{ query }}" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="sm:col-span-2">
+            <label for="scan-code" class="block text-xs text-gray-400 mb-1.5">{{ t('stocktake.detail.scan_code') }}</label>
+            <input type="text" id="scan-code" name="code" required autofocus autocomplete="off" placeholder="SB-… / RFID" class="{{ input_cls }}">
+        </div>
+        <div>
+            <label for="scan-weight" class="block text-xs text-gray-400 mb-1.5">{{ t('stocktake.detail.weight_g') }} ({{ t('common.optional') }})</label>
+            <div class="flex gap-2">
+                <input type="text" id="scan-weight" name="weight_g" inputmode="decimal" class="{{ input_cls }}">
+                <select name="mode" aria-label="{{ t('stocktake.detail.mode') }}" class="{{ small_input_cls }}">
+                    <option value="net">{{ t('stocktake.detail.mode_net') }}</option>
+                    <option value="gross">{{ t('stocktake.detail.mode_gross') }}</option>
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="btn-primary">{{ t('stocktake.detail.count_button') }}</button>
+    </form>
+    <p class="text-xs text-gray-600 mt-2">{{ t('stocktake.detail.scan_hint') }}</p>
+</div>
+{% endif %}
+
+{# Filters #}
+<div class="flex flex-wrap items-center gap-2 mb-4">
+    {% for f in filters %}
+    <a href="?filter={{ f }}{{ location_arg }}"
+       class="px-3 py-1.5 rounded-lg text-xs {% if f == flt %}bg-indigo-600 text-white{% else %}border border-gray-700 text-gray-400 hover:bg-gray-800{% endif %}">
+        {{ t('stocktake.filter.' ~ f) }}
+    </a>
+    {% endfor %}
+    {% if locations|length > 1 %}
+    <form method="GET" class="ml-auto">
+        <input type="hidden" name="filter" value="{{ flt }}">
+        <select name="location" onchange="this.form.submit()" aria-label="{{ t('stocktake.detail.location') }}" class="{{ small_input_cls }}">
+            <option value="">{{ t('stocktake.detail.all_locations') }}</option>
+            {% for loc in locations %}
+            <option value="{{ loc or '__none__' }}" {% if location == loc %}selected{% endif %}>{{ loc or t('stocktake.detail.no_location') }}</option>
+            {% endfor %}
+        </select>
+    </form>
+    {% endif %}
+</div>
+
+{# Item list #}
+{% if not items %}
+<div class="card p-8 text-center">
+    <p class="text-sm text-gray-500">{{ t('stocktake.detail.no_items') }}</p>
+</div>
+{% else %}
+<div class="card divide-y divide-gray-800">
+    {% for item in items %}
+    {% set per_kg, currency = prices[item.id] %}
+    {% set book = item.spool.remaining_weight_g if (stocktake.is_open and item.result.value == 'pending' and item.spool) else item.expected_g %}
+    <div id="item-{{ item.id }}" class="px-5 py-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-center {% if focus == item.id %}bg-indigo-950/30{% endif %}">
+        <div class="md:col-span-4 min-w-0">
+            <p class="text-sm text-gray-200 truncate">
+                {% if item.spool_id %}<a href="/inventory/{{ item.spool.filament_product_id }}" class="font-mono hover:text-indigo-400">{{ item.spool_code }}</a>{% else %}<span class="font-mono">{{ item.spool_code }}</span>{% endif %}
+                {% if item.found_extra %}<span class="badge-amber ml-1">{{ t('stocktake.detail.extra_badge') }}</span>{% endif %}
+            </p>
+            <p class="text-xs text-gray-500 truncate">{{ item.product_name or '–' }}</p>
+            <p class="text-xs text-gray-600">{{ item.storage_location or t('stocktake.detail.no_location') }}</p>
+        </div>
+        <div class="md:col-span-3 grid grid-cols-3 gap-2 text-xs tabular-nums">
+            <div>
+                <p class="text-gray-600">{{ t('stocktake.detail.col_book') }}</p>
+                <p class="text-gray-300">{{ book|round|int }} g</p>
+            </div>
+            <div>
+                <p class="text-gray-600">{{ t('stocktake.detail.col_counted') }}</p>
+                <p class="text-gray-300">{% if item.result.value == 'counted' %}{{ item.counted_g|round|int }} g{% elif item.result.value == 'missing' %}0 g{% else %}–{% endif %}</p>
+            </div>
+            <div>
+                <p class="text-gray-600">{{ t('stocktake.detail.col_value') }}</p>
+                <p class="text-gray-300">{% if per_kg is not none %}{{ "%.2f"|format((book if item.result.value == 'pending' else item.actual_g) * per_kg / 1000) }} {{ currency }}{% else %}–{% endif %}</p>
+            </div>
+        </div>
+        <div class="md:col-span-1 text-xs tabular-nums">
+            {% if item.result.value == 'counted' %}<span class="badge-green">{{ t('stocktake.result.counted') }}</span>
+            {% elif item.result.value == 'missing' %}<span class="badge-red">{{ t('stocktake.result.missing') }}</span>
+            {% else %}<span class="badge-gray">{{ t('stocktake.result.pending') }}</span>{% endif %}
+            {% if item.difference_g %}
+            <p class="mt-1 {% if item.difference_g < 0 %}text-red-400{% else %}text-emerald-400{% endif %}">{{ "%+.0f"|format(item.difference_g) }} g</p>
+            {% endif %}
+        </div>
+        <div class="md:col-span-4">
+            {% if editable and item.spool_id %}
+            <div class="flex flex-wrap items-center gap-2 md:justify-end">
+                <form method="POST" action="/stocktake/{{ stocktake.id }}/items/{{ item.id }}/count{{ query }}" class="flex items-center gap-1.5">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="weight_g" inputmode="decimal" placeholder="{{ book|round|int }}"
+                           aria-label="{{ t('stocktake.detail.weight_g') }}" class="{{ small_input_cls }} w-20"
+                           {% if focus == item.id %}autofocus{% endif %}>
+                    <select name="mode" aria-label="{{ t('stocktake.detail.mode') }}" class="{{ small_input_cls }}">
+                        <option value="net">{{ t('stocktake.detail.mode_net') }}</option>
+                        <option value="gross">{{ t('stocktake.detail.mode_gross') }}</option>
+                    </select>
+                    <button type="submit" class="btn-primary btn-sm">{{ t('stocktake.detail.ok_button') }}</button>
+                </form>
+                {% if item.result.value != 'missing' %}
+                <form method="POST" action="/stocktake/{{ stocktake.id }}/items/{{ item.id }}/missing{{ query }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-ghost btn-sm">{{ t('stocktake.detail.missing_button') }}</button>
+                </form>
+                {% endif %}
+                {% if item.result.value != 'pending' or item.found_extra %}
+                <form method="POST" action="/stocktake/{{ stocktake.id }}/items/{{ item.id }}/reset{{ query }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-ghost btn-sm" title="{{ t('stocktake.detail.reset_hint') }}">{{ t('stocktake.detail.reset_button') }}</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if editable %}
+<div class="card p-5 mt-6">
+    <div class="pb-3 border-b border-gray-800 mb-4">
+        <p class="text-sm font-medium text-gray-200">{{ t('stocktake.detail.complete_title') }}</p>
+    </div>
+    <form method="POST" action="/stocktake/{{ stocktake.id }}/complete" class="space-y-3"
+          onsubmit="return confirm({{ t('stocktake.detail.complete_confirm')|tojson }})">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <p class="text-xs text-gray-400">{{ t('stocktake.detail.complete_hint') }}</p>
+        {% if summary.counts.pending %}
+        <p class="text-xs text-amber-400">{{ t('stocktake.detail.pending_warning', count=summary.counts.pending) }}</p>
+        {% endif %}
+        <label class="flex items-center gap-2 text-sm text-gray-300">
+            <input type="checkbox" name="archive_missing" value="1" class="rounded border-gray-700 bg-gray-800">
+            {{ t('stocktake.detail.archive_missing', count=summary.counts.missing) }}
+        </label>
+        <button type="submit" class="btn-primary">{{ t('stocktake.detail.complete_button') }}</button>
+    </form>
+</div>
+{% endif %}
+
+{% endblock %}

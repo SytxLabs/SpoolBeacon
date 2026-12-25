@@ -3,6 +3,19 @@
 All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
 (`sytxlabs/spoolbeacon:v<version>`).
 
+## [1.11.0] - 2026-12-25
+
+### Added
+- **Stocktake** (`More → Stocktake`): a physical inventory count, e.g. at the end of the year.
+  - Starting a stocktake copies every spool in stock into a count list.
+  - Count by scanning or typing the spool code or RFID tag. Enter the net or gross weight, or leave it empty
+    to confirm the book weight.
+  - Counted weights are applied to the spool right away. Spools can be marked as missing or reset.
+  - Spools that are not on the list (e.g. archived) are added as *found extra* and return to stock.
+  - Filters for not counted, counted, missing and differences, plus a filter by storage location.
+  - Completing freezes prices and weights and can archive missing spools.
+  - Printable inventory report in the browser with totals by material, value per currency and a signature line.
+
 ## [1.10.0] - 2026-12-19
 
 ### Added

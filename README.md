@@ -54,6 +54,7 @@ Track spools, purchases and shop prices — get notified when a filament hits yo
 | **Purchase history** | Price per spool, lot number, currency — spools are auto-created on purchase, or existing stock spools are assigned.                                                                                                  |
 | **Price monitoring** | Shop links with manual prices and automated scraping via ShopRules or built-in adapters.                                                                                      |
 | **Price alerts**     | Alert when price ≤ target (absolute or per kg) — Discord and SMTP notifications.                                                                                              |
+| **Stocktake**        | Year-end inventory count: scan spools, enter net or gross weight, mark missing spools and print a valued inventory report.                                                    |
 | **Spool labels**     | Printable QR-code labels per spool for physical tagging.                                                                                                                      |
 | **Backup & restore** | Full JSON export/import — additive, safe to re-run.                                                                                                                           |
 | **Dashboard**        | Overview, low-stock list, material/color breakdown, active alerts, scheduler status.                                                                                          |

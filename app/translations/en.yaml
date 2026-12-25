@@ -43,6 +43,7 @@ nav:
   settings: Settings
   api_keys: API Keys
   printers: Printers
+  stocktake: Stocktake
   more: More
   admin: Admin
   toggle_menu: Toggle menu
@@ -892,3 +893,94 @@ rfid:
   secondary_uid_label: Additional tag ID
   secondary_uid_hint: Second tag on the same spool, e.g. an NFC sticker UID. Separators like ':' are removed.
   validation_duplicate: Another spool already uses RFID id {rfid}.
+stocktake:
+  index:
+    title: Stocktake
+    subtitle: Count your physical stock, e.g. at the end of the year, and get a valued inventory report.
+    new_title: Start stocktake
+    default_name: "Stocktake {year}"
+    new_hint: "{count} spool(s) in stock are copied into the count list. Empty and archived spools are left out but can still be scanned."
+    start_button: Start stocktake
+    empty: No stocktakes yet.
+    spool_count: "{count} spool(s)"
+  status:
+    open: In progress
+    completed: Completed
+  result:
+    pending: not counted
+    counted: counted
+    missing: missing
+  filter:
+    all: All
+    pending: Not counted
+    counted: Counted
+    missing: Missing
+    differences: Differences
+  detail:
+    started_at: "Started {date}"
+    completed_at: "completed {date}"
+    report_button: Report
+    delete_confirm: Delete this stocktake? Weights already counted stay on the spools.
+    progress: Progress
+    results: Results
+    extra: found extra
+    weight: Weight
+    difference: Difference
+    value: Value
+    value_live: at current prices
+    value_frozen: prices at completion
+    scan_title: Scan or enter spool
+    scan_code: Spool code or RFID tag
+    weight_g: Weight (g)
+    mode: Weight type
+    mode_net: Net
+    mode_gross: Gross
+    count_button: Count
+    scan_hint: "Leave the weight empty to confirm the book weight (e.g. sealed spools). Gross subtracts the empty spool weight. Spools not on the list are added as found extra."
+    location: Location
+    all_locations: All locations
+    no_location: No location
+    no_items: No spools match this filter.
+    extra_badge: extra
+    col_book: Book
+    col_counted: Counted
+    col_value: Value
+    ok_button: OK
+    missing_button: Missing
+    reset_button: Reset
+    reset_hint: Back to not counted; a counted weight is rolled back.
+    complete_title: Complete stocktake
+    complete_hint: Completing freezes prices and weights for the report. Counted weights are already applied to the spools.
+    complete_confirm: Complete this stocktake? It can no longer be changed afterwards.
+    pending_warning: "{count} spool(s) are not counted yet. They are listed with their book weight."
+    archive_missing: "Archive spools marked as missing ({count})"
+    complete_button: Complete stocktake
+  report:
+    title: Inventory report
+    print_button: Print / save as PDF
+    not_completed: not completed yet
+    printed_at: "printed {date}"
+    spools: Spools
+    by_material: By material
+    col_material: Material
+    total: Total
+    spool_list: Spools
+    col_code: Code
+    col_product: Product
+    col_per_kg: Price/kg
+    valuation_note: "Valued at purchase price per kg (spools without a purchase: average price of the product). Shipping is not included. Missing spools count as 0 g; spools not counted are listed with their book weight."
+    sign_date: Date
+    sign_name: Counted by / signature
+  flash:
+    name_required: Name is required (max. 100 characters).
+    already_open: A stocktake is already in progress. Complete or delete it first.
+    started: "Stocktake started with {count} spool(s)."
+    not_found: "No spool found for {code}."
+    added_extra: "{code} was not on the list and has been added as found extra."
+    counted: "{code} counted: {weight} g."
+    weight_invalid: Weight must be a non-negative number.
+    no_tare: "No empty spool weight known for {code}. Enter the net weight or set the empty spool weight."
+    below_tare: "The gross weight for {code} is below the empty spool weight."
+    spool_deleted: This spool has been deleted.
+    completed: Stocktake completed.
+    deleted: Stocktake deleted.

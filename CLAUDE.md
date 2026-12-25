@@ -54,6 +54,7 @@ No test suite, no linter config exists (Pylint config in `.pylintrc`, run manual
 | `users_bp` | `/users` | `routes/users.py` |
 | `health_bp` | `/health` | `routes/health.py` |
 | `printers_bp` | `/printers` | `routes/printers.py` |
+| `stocktake_bp` | `/stocktake` | `routes/stocktake.py` |
 | `api_bp` | `/api/v1/...` | `routes/api.py` (bearer API keys, CSRF-exempt, spec in `app/openapi.yaml`) |
 
 **Error templates:** `app/templates/errors/{403,404,500}.html` — extend `base.html`.
@@ -67,6 +68,7 @@ FilamentProduct → ShopLink → PriceSnapshot
                   ShopLink → PriceAlertEvent
 Printer → PrinterSlot (slot_key e.g. "ams1-1") → Spool (spool_id, one slot per spool)
 ScaleReading (gross weight without a spool, applied via /api/v1/scale/assign)
+Stocktake → StocktakeItem → Spool (copied spool fields, SET NULL on spool delete)
 ShopRule  (domain-keyed scraping config, matched to ShopLink by URL domain)
 AppSetting (key/value table for all runtime config: scheduler, notifications, engine)
 ```
@@ -85,6 +87,8 @@ AppSetting (key/value table for all runtime config: scheduler, notifications, en
 **Spool weights:** All remaining-weight changes go through `apply_remaining()` in `app/spool_service.py` (clamps to 0..initial, sets `last_weight_update_*`, derives status). Empty-spool (tare) weight resolves spool → product → manufacturer via `effective_empty_weight()`. Gross scale readings use `net_from_gross()`; the `scale.tolerance_g` setting suppresses tiny changes.
 
 **Prices:** `app/pricing.py` derives a spool's price from its `purchase_line`, falling back to the product's weighted average per kg; add `spool_price_options()` to spool queries that report prices (it never lazy-loads). `PrintJobLine.cost`/`currency` are frozen when a line is created (`usage_cost()`). Purchase lines can take over existing stock spools (`app/purchase_service.py`: `stock_spools`, `resolve_link_ids`, `create_line_spools`).
+
+**Stocktake:** `app/stocktake_service.py`. Starting copies all spools in stock into `StocktakeItem` rows. Counting applies the weight right away via `apply_remaining(source="stocktake")` and resets `expected_g` to the book weight at that moment. Completing freezes `price_per_kg`/`currency` per item for the report (`/stocktake/<id>/report`, a standalone printable page). Only one stocktake can be open at a time.
 
 **Home Assistant:** HACS integration lives in `custom_components/spoolbeacon` (polls `GET /api/v1/ha/state`). Print usage arrives via `POST /api/v1/printers/{id}/usage` (slot_key → spool, idempotent per `external_id`, respects `Printer.auto_deduct`). Docs: `docs/home-assistant.md`. Keep `openapi.yaml`, README API table and the integration in sync when changing these endpoints.
 

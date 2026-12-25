@@ -43,6 +43,7 @@ nav:
   settings: Einstellungen
   api_keys: API-Schlüssel
   printers: Drucker
+  stocktake: Inventur
   more: Mehr
   admin: Verwaltung
   toggle_menu: Menü umschalten
@@ -892,3 +893,94 @@ rfid:
   secondary_uid_label: Zusätzliche Tag-ID
   secondary_uid_hint: Zweiter Tag an derselben Spule, z. B. die UID eines NFC-Aufklebers. Trennzeichen wie ':' werden entfernt.
   validation_duplicate: Eine andere Spule nutzt bereits die RFID-ID {rfid}.
+stocktake:
+  index:
+    title: Inventur
+    subtitle: Zähle deinen physischen Bestand, z. B. zum Jahresende, und erhalte einen bewerteten Inventurbericht.
+    new_title: Inventur starten
+    default_name: "Inventur {year}"
+    new_hint: "{count} Spule(n) im Lager werden in die Zählliste übernommen. Leere und archivierte Spulen fehlen, lassen sich aber trotzdem scannen."
+    start_button: Inventur starten
+    empty: Noch keine Inventuren.
+    spool_count: "{count} Spule(n)"
+  status:
+    open: Läuft
+    completed: Abgeschlossen
+  result:
+    pending: nicht gezählt
+    counted: gezählt
+    missing: fehlt
+  filter:
+    all: Alle
+    pending: Nicht gezählt
+    counted: Gezählt
+    missing: Fehlend
+    differences: Abweichungen
+  detail:
+    started_at: "Gestartet {date}"
+    completed_at: "abgeschlossen {date}"
+    report_button: Bericht
+    delete_confirm: Diese Inventur löschen? Bereits gezählte Gewichte bleiben an den Spulen.
+    progress: Fortschritt
+    results: Ergebnis
+    extra: zusätzlich gefunden
+    weight: Gewicht
+    difference: Differenz
+    value: Wert
+    value_live: zu aktuellen Preisen
+    value_frozen: Preise bei Abschluss
+    scan_title: Spule scannen oder eingeben
+    scan_code: Spulen-Code oder RFID-Tag
+    weight_g: Gewicht (g)
+    mode: Gewichtsart
+    mode_net: Netto
+    mode_gross: Brutto
+    count_button: Zählen
+    scan_hint: "Gewicht leer lassen, um das Buchgewicht zu bestätigen (z. B. bei versiegelten Spulen). Brutto zieht das Leerspulengewicht ab. Spulen, die nicht auf der Liste stehen, werden als zusätzlich gefunden ergänzt."
+    location: Lagerort
+    all_locations: Alle Lagerorte
+    no_location: Ohne Lagerort
+    no_items: Keine Spulen für diesen Filter.
+    extra_badge: zusätzlich
+    col_book: Buch
+    col_counted: Gezählt
+    col_value: Wert
+    ok_button: OK
+    missing_button: Fehlt
+    reset_button: Zurücksetzen
+    reset_hint: Zurück auf nicht gezählt; ein gezähltes Gewicht wird zurückgesetzt.
+    complete_title: Inventur abschließen
+    complete_hint: Der Abschluss friert Preise und Gewichte für den Bericht ein. Gezählte Gewichte sind bereits an den Spulen gespeichert.
+    complete_confirm: Diese Inventur abschließen? Danach kann sie nicht mehr geändert werden.
+    pending_warning: "{count} Spule(n) sind noch nicht gezählt. Sie erscheinen mit ihrem Buchgewicht."
+    archive_missing: "Als fehlend markierte Spulen archivieren ({count})"
+    complete_button: Inventur abschließen
+  report:
+    title: Inventurbericht
+    print_button: Drucken / als PDF speichern
+    not_completed: noch nicht abgeschlossen
+    printed_at: "gedruckt {date}"
+    spools: Spulen
+    by_material: Nach Material
+    col_material: Material
+    total: Gesamt
+    spool_list: Spulen
+    col_code: Code
+    col_product: Produkt
+    col_per_kg: Preis/kg
+    valuation_note: "Bewertet zum Einkaufspreis pro kg (Spulen ohne Einkauf: Durchschnittspreis des Produkts). Versandkosten sind nicht enthalten. Fehlende Spulen zählen mit 0 g, nicht gezählte Spulen mit ihrem Buchgewicht."
+    sign_date: Datum
+    sign_name: Gezählt von / Unterschrift
+  flash:
+    name_required: Name ist erforderlich (max. 100 Zeichen).
+    already_open: Es läuft bereits eine Inventur. Schließe oder lösche sie zuerst.
+    started: "Inventur mit {count} Spule(n) gestartet."
+    not_found: "Keine Spule für {code} gefunden."
+    added_extra: "{code} stand nicht auf der Liste und wurde als zusätzlich gefunden ergänzt."
+    counted: "{code} gezählt: {weight} g."
+    weight_invalid: Das Gewicht muss eine nicht-negative Zahl sein.
+    no_tare: "Für {code} ist kein Leerspulengewicht bekannt. Gib das Nettogewicht ein oder hinterlege das Leerspulengewicht."
+    below_tare: "Das Bruttogewicht für {code} liegt unter dem Leerspulengewicht."
+    spool_deleted: Diese Spule wurde gelöscht.
+    completed: Inventur abgeschlossen.
+    deleted: Inventur gelöscht.
