@@ -955,6 +955,9 @@ stocktake:
     pending_warning: "{count} spool(s) are not counted yet. They are listed with their book weight."
     archive_missing: "Archive spools marked as missing ({count})"
     complete_button: Complete stocktake
+    untracked_title: "{count} spool(s) in stock are not on the list (created after the start)."
+    untracked_button: Add to list
+    untracked_warning: "{count} spool(s) in stock are not on the list and will be missing from the report. Add them first."
   report:
     title: Inventory report
     print_button: Print / save as PDF
@@ -984,3 +987,4 @@ stocktake:
     spool_deleted: This spool has been deleted.
     completed: Stocktake completed.
     deleted: Stocktake deleted.
+    untracked_added: "{count} spool(s) added to the list."

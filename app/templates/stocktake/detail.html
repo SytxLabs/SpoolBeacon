@@ -71,6 +71,19 @@
     </div>
 </div>
 
+{% if editable and untracked %}
+<div class="card p-4 mb-6 border-amber-900/60 flex flex-wrap items-center justify-between gap-3">
+    <div class="min-w-0">
+        <p class="text-sm text-amber-300">{{ t('stocktake.detail.untracked_title', count=untracked|length) }}</p>
+        <p class="text-xs text-gray-500 mt-0.5 truncate">{% for sp in untracked[:5] %}{% if not loop.first %}, {% endif %}{{ sp.spool_code }}{% endfor %}{% if untracked|length > 5 %}, …{% endif %}</p>
+    </div>
+    <form method="POST" action="/stocktake/{{ stocktake.id }}/add-untracked{{ query }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-primary btn-sm">{{ t('stocktake.detail.untracked_button') }}</button>
+    </form>
+</div>
+{% endif %}
+
 {% if editable %}
 {# Scan / quick count #}
 <div class="card p-5 mb-6">
@@ -204,6 +217,9 @@
           onsubmit="return confirm({{ t('stocktake.detail.complete_confirm')|tojson }})">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <p class="text-xs text-gray-400">{{ t('stocktake.detail.complete_hint') }}</p>
+        {% if untracked %}
+        <p class="text-xs text-amber-400">{{ t('stocktake.detail.untracked_warning', count=untracked|length) }}</p>
+        {% endif %}
         {% if summary.counts.pending %}
         <p class="text-xs text-amber-400">{{ t('stocktake.detail.pending_warning', count=summary.counts.pending) }}</p>
         {% endif %}

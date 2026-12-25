@@ -13,7 +13,7 @@ from app.models.stocktake import Stocktake, StocktakeItem, StocktakeResult
 from app.models.user import User, UserRole
 from app.stocktake_service import (
     complete_stocktake, count_item, find_spool, item_options, live_item_price, mark_missing, new_item,
-    open_stocktake_id, reset_item, start_stocktake, summarize, weight_from_input,
+    open_stocktake_id, reset_item, start_stocktake, summarize, untracked_spools, weight_from_input,
 )
 
 stocktake_bp = Blueprint("stocktake", __name__, url_prefix="/stocktake")
@@ -132,11 +132,12 @@ async def detail(stocktake_id: int):
         summary = summarize(stocktake)
         items = sorted((i for i in stocktake.items if _matches(i, flt, location)), key=_sort_key)
         prices = {item.id: live_item_price(item) for item in items}
+        untracked = await untracked_spools(session, stocktake_id) if stocktake.is_open else []
     locations = sorted({i.storage_location or "" for i in stocktake.items})
     return await render_template(
         "stocktake/detail.html", stocktake=stocktake, summary=summary, items=items, prices=prices,
         flt=flt, filters=_FILTERS, location=location, locations=locations,
-        focus=request.args.get("focus", type=int),
+        focus=request.args.get("focus", type=int), untracked=untracked,
     )
 
 
@@ -191,6 +192,26 @@ async def scan(stocktake_id: int):
         item_id = item.id
     await flash(t("stocktake.flash.counted", code=spool.spool_code, weight=round(net)), "success")
     return _back(stocktake_id, item_id)
+
+
+@stocktake_bp.post("/<int:stocktake_id>/add-untracked")
+@login_required
+@write_required
+async def add_untracked(stocktake_id: int):
+    """Put spools created after the start on the list as not counted."""
+    async with get_db() as session:
+        stocktake = await session.get(Stocktake, stocktake_id)
+        if not stocktake:
+            abort(404)
+        if not stocktake.is_open:
+            abort(409)
+        spools = await untracked_spools(session, stocktake_id)
+        for spool in spools:
+            item = new_item(spool)
+            item.stocktake_id = stocktake_id
+            session.add(item)
+    await flash(t("stocktake.flash.untracked_added", count=len(spools)), "success")
+    return _back(stocktake_id)
 
 
 @stocktake_bp.post("/<int:stocktake_id>/items/<int:item_id>/count")

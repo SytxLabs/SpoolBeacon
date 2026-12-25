@@ -3,6 +3,13 @@
 All notable changes to SpoolBeacon. Versions match the git tags and the Docker image tags
 (`sytxlabs/spoolbeacon:v<version>`).
 
+## [1.11.1] - 2026-12-25
+
+### Added
+- Stocktake: spools in stock that are not on the count list (e.g. created after the stocktake started) are shown
+  in a notice with an *Add to list* button. They join the list as not counted. Completing warns while such
+  spools are left out, because they would be missing from the report.
+
 ## [1.11.0] - 2026-12-25
 
 ### Added

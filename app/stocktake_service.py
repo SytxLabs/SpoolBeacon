@@ -80,6 +80,19 @@ async def start_stocktake(session, name: str, notes: str | None) -> Stocktake:
     return stocktake
 
 
+async def untracked_spools(session, stocktake_id: int) -> list[Spool]:
+    """Spools in stock that are not on the list, e.g. created after the stocktake started."""
+    listed = select(StocktakeItem.spool_id).where(
+        StocktakeItem.stocktake_id == stocktake_id, StocktakeItem.spool_id.is_not(None)
+    )
+    return list((await session.execute(
+        select(Spool)
+        .options(*spool_options())
+        .where(Spool.status.notin_(_NOT_IN_STOCK), Spool.id.notin_(listed))
+        .order_by(Spool.storage_location, Spool.spool_code)
+    )).scalars().all())
+
+
 async def find_spool(session, query: str) -> Spool | None:
     """Spool by code (exact) or RFID tag, as typed or scanned."""
     query = query.strip()

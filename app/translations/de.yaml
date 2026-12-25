@@ -955,6 +955,9 @@ stocktake:
     pending_warning: "{count} Spule(n) sind noch nicht gezählt. Sie erscheinen mit ihrem Buchgewicht."
     archive_missing: "Als fehlend markierte Spulen archivieren ({count})"
     complete_button: Inventur abschließen
+    untracked_title: "{count} Spule(n) im Lager stehen nicht in der Liste (nach dem Start angelegt)."
+    untracked_button: In Liste übernehmen
+    untracked_warning: "{count} Spule(n) im Lager stehen nicht in der Liste und fehlen im Bericht. Übernimm sie vorher."
   report:
     title: Inventurbericht
     print_button: Drucken / als PDF speichern
@@ -984,3 +987,4 @@ stocktake:
     spool_deleted: Diese Spule wurde gelöscht.
     completed: Inventur abgeschlossen.
     deleted: Inventur gelöscht.
+    untracked_added: "{count} Spule(n) in die Liste übernommen."
